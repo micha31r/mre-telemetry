@@ -8,7 +8,9 @@ from psycopg.conninfo import make_conninfo
 from app.main import app
 
 
-DATABASE_SCHEMA = Path(__file__).parent.parent / "database" / "schema.sql"
+SERVICE_FOLDER = Path(__file__).parent.parent
+ACCOUNTS_SCHEMA = SERVICE_FOLDER.parent / "shared" / "database" / "accounts.sql"
+SERVICE_SCHEMA = SERVICE_FOLDER / "database" / "schema.sql"
 
 
 def create_encoded_key():
@@ -82,7 +84,8 @@ def database(monkeypatch):
     with psycopg.connect(database_url, autocommit=True) as connection:
         connection.execute("DROP SCHEMA IF EXISTS telemetry_test CASCADE")
         connection.execute("CREATE SCHEMA telemetry_test")
-        connection.execute(DATABASE_SCHEMA.read_text())
+        connection.execute(ACCOUNTS_SCHEMA.read_text())
+        connection.execute(SERVICE_SCHEMA.read_text())
         yield connection
         connection.execute("DROP SCHEMA telemetry_test CASCADE")
 

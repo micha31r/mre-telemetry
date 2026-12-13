@@ -7,16 +7,19 @@ Everything is done through its API.
 
 It is a FastAPI service that runs on Vercel and stores everything in Postgres.
 
-| Part                        | What it does                          |
-| --------------------------- | ------------------------------------- |
-| `app/main.py`               | Starts the API and reports bad input  |
-| `app/routes/`               | Receives requests, one file per group |
-| `app/services/`             | Does the work behind each request     |
-| `app/authentication.py`     | Checks session tokens and keys        |
-| `app/schemas.py`            | Checks what requests send and return  |
-| `app/database.py`           | Connects to Postgres                  |
-| `app/replace_master_key.py` | Replaces the master key, run by hand  |
-| `database/schema.sql`       | Creates the tables                    |
+| Part                        | What it does                                 |
+| --------------------------- | -------------------------------------------- |
+| `app/main.py`               | Starts the API and reports bad input         |
+| `app/routes/`               | Receives requests, one file per group        |
+| `app/services/`             | Does the work behind each request            |
+| `app/authentication.py`     | Checks service keys and the cron secret      |
+| `app/schemas.py`            | Checks what requests send and return         |
+| `app/replace_master_key.py` | Replaces the master key, run by hand         |
+| `database/schema.sql`       | Creates the service's own tables             |
+| `shared_library`            | Handles accounts and the database connection |
+
+The [shared library](../../shared/README.md) is the same in every service, while
+each service has its own accounts and database.
 
 See [usage](usage.md) for set up and examples, and [contracts](contracts.md) for
 every request.

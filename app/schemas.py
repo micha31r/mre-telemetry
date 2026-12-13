@@ -3,11 +3,8 @@ from typing import Annotated
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt
+from shared_library.schemas import Name, Text
 
-
-# Postgres cannot store a null character in text.
-Text = Annotated[str, Field(pattern=r"^[^\x00]*$")]
-Name = Annotated[Text, Field(min_length=1)]
 
 # A name and a value with a colon between them, such as "user:42".
 TagFilter = Annotated[str, Field(pattern=r"^[^:\x00]+:[^\x00]*$")]
@@ -25,20 +22,6 @@ LONGEST_LIFESPAN_DAYS = 36500
 
 def get_current_time() -> datetime:
     return datetime.now(timezone.utc)
-
-
-class LogInRequest(BaseModel):
-    email: Text
-    password: Text
-
-
-class SignUpRequest(BaseModel):
-    email: str = Field(pattern=r"^[^@\s\x00]+@[^@\s\x00]+$", max_length=254)
-    password: Text = Field(min_length=12)
-
-
-class CreatedSession(BaseModel):
-    session_token: str
 
 
 class CreateProjectRequest(BaseModel):

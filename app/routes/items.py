@@ -1,9 +1,9 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from shared_library.database import DatabaseConnection
 
 from app.authentication import ServiceKeyProject, check_cron_secret
-from app.database import DatabaseConnection
 from app.schemas import (
     AddItemsRequest,
     DeletedItems,

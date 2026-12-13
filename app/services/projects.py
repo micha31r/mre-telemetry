@@ -5,8 +5,8 @@ from uuid import UUID, uuid4
 from encryption_library.core import Key, create_key
 from psycopg import Connection
 from psycopg.rows import DictRow
+from shared_library.tokens import hash_token
 
-from app.services.accounts import hash_token
 from app.schemas import Project
 
 

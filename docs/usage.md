@@ -7,6 +7,7 @@ installed:
 
 ```bash
 uv sync --group development
+psql "$DATABASE_URL" -f ../shared/database/accounts.sql
 psql "$DATABASE_URL" -f database/schema.sql
 ```
 
@@ -39,7 +40,8 @@ uv run uvicorn app.main:app
 
 Create a Vercel project from this repo, set its root directory to `telemetry`
 and add the environment variables. Keep the setting that includes files outside
-the root directory on, because the build installs the library from `encryption`.
+the root directory on, because the build installs the libraries from
+`encryption` and `shared`.
 
 `vercel.json` deletes expired items once a day.
 

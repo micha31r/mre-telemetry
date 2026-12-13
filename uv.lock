@@ -608,6 +608,31 @@ wheels = [
 ]
 
 [[package]]
+name = "shared-library"
+version = "0.1.0"
+source = { directory = "../shared" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "psycopg", extra = ["binary"] },
+    { name = "pydantic" },
+    { name = "pynacl" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = ">=0.121" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
+    { name = "pydantic", specifier = ">=2.12" },
+    { name = "pynacl", specifier = ">=1.6.2" },
+]
+
+[package.metadata.requires-dev]
+development = [
+    { name = "httpx2" },
+    { name = "pytest", specifier = ">=9" },
+]
+
+[[package]]
 name = "starlette"
 version = "1.10.0"
 source = { registry = "https://pypi.org/simple" }
@@ -629,7 +654,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "psycopg", extra = ["binary"] },
     { name = "pydantic" },
-    { name = "pynacl" },
+    { name = "shared-library" },
 ]
 
 [package.dev-dependencies]
@@ -645,7 +670,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.121" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "pydantic", specifier = ">=2.12" },
-    { name = "pynacl", specifier = ">=1.6.2" },
+    { name = "shared-library", directory = "../shared" },
 ]
 
 [package.metadata.requires-dev]

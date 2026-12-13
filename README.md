@@ -6,8 +6,7 @@ Collects page views, clicks, logs and measurements from any app, through an API.
 telemetry/
 ├── app/
 │   ├── main.py             # starts the API
-│   ├── authentication.py   # checks session tokens and keys
-│   ├── database.py         # connects to Postgres
+│   ├── authentication.py   # checks service keys
 │   ├── schemas.py          # what requests send and return
 │   ├── replace_master_key.py
 │   ├── routes/             # one file for each group of requests
@@ -16,6 +15,9 @@ telemetry/
 ├── docs/
 └── tests/
 ```
+
+Signing up, logging in and the database connection come from the
+[shared library](../shared/README.md).
 
 - [Usage](docs/usage.md): set up, deploying and examples
 - [Architecture](docs/architecture.md): how it works
