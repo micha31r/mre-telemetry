@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    {
+      "path": "/v1/delete_expired_items",
+      "schedule": "0 4 * * *"
+    }
+  ]
+}

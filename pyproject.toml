@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "telemetry"
+version = "0.1.0"
+description = "Collects page views, clicks, logs and measurements from any app."
+requires-python = ">=3.12"
+dependencies = [
+    "encryption-library",
+    "fastapi>=0.121",
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.12",
+    "PyNaCl>=1.6.2",
+]
+
+[dependency-groups]
+development = [
+    "httpx2",
+    "pytest>=9",
+    "uvicorn",
+]
+
+# The code lives directly in this folder but is imported as telemetry.
+[tool.setuptools]
+packages = ["telemetry"]
+package-dir = {"telemetry" = "."}
+
+# Vercel installs with uv, which reads this path. The repo is private, so Vercel
+# cannot install the library from its Git URL.
+[tool.uv.sources]
+encryption-library = {path = "../encryption"}
+
+[tool.vercel]
+entrypoint = "application:app"
