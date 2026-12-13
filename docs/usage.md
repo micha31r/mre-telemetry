@@ -2,26 +2,27 @@
 
 ## Set up
 
-Run these from the `telemetry` folder:
+Run these from the `telemetry` folder, with [uv](https://docs.astral.sh/uv/)
+installed:
 
 ```bash
-pip install ../encryption -e . --group development
-psql "$DATABASE_URL" -f database_schema.sql
+uv sync --group development
+psql "$DATABASE_URL" -f database/schema.sql
 ```
 
 Then set these environment variables:
 
-| Environment variable   | Value                                       |
-| ---------------------- | ------------------------------------------- |
-| `DATABASE_URL`         | The Postgres URL, the pooled one on Vercel  |
-| `TELEMETRY_MASTER_KEY` | A new key, from the command below           |
-| `CRON_SECRET`          | A long random text, sent by the daily job   |
+| Environment variable   | Value                                      |
+| ---------------------- | ------------------------------------------ |
+| `DATABASE_URL`         | The Postgres URL, the pooled one on Vercel |
+| `TELEMETRY_MASTER_KEY` | A new key, from the command below          |
+| `CRON_SECRET`          | A long random text, sent by the daily job  |
 
 Create the master key once, and back it up outside the database. Losing it makes
 the `details` of every encrypted project unreadable.
 
 ```bash
-python -c "
+uv run python -c "
 import base64
 from encryption_library.core import create_key
 print(base64.b64encode(create_key().raw_bytes).decode())
@@ -31,7 +32,7 @@ print(base64.b64encode(create_key().raw_bytes).decode())
 Start the service:
 
 ```bash
-uvicorn telemetry.application:app
+uv run uvicorn app.main:app
 ```
 
 ## Deploy to Vercel
@@ -72,7 +73,8 @@ curl "localhost:8000/v1/items?tag=user:42" \
   -H "Authorization: Bearer $SERVICE_KEY"
 ```
 
-The running service lists every request at `/docs`.
+See [contracts](contracts.md) for every request, field and limit. The running
+service also lists them at `/docs`.
 
 ## Replacing a service key
 
@@ -80,18 +82,16 @@ The running service lists every request at `/docs`.
 2. Switch the app to the new key.
 3. Delete the old key with `DELETE /v1/keys/<id>`. `GET /v1/keys` lists the IDs.
 
-## Adding and finding items
+## Finding items page by page
 
-| Rule                                   | Detail                         |
-| -------------------------------------- | ------------------------------ |
-| `timestamp` includes a time zone       | Such as `2026-12-01T10:00:00Z` |
-| `lifespan` is in whole days            | Counted from the `timestamp`   |
-| One request adds up to 1000 items      | All of them are saved, or none |
-| One page holds up to 1000 items        | 100 if `limit` is left out     |
-| `since` is included, `until` is not    | Ranges can follow each other   |
-| An item has to match every filter      | Including each repeated `tag`  |
-| `tag=user:42` finds text and numbers   | Values are compared as text    |
-| A tag filter splits at its first colon | Keep colons out of tag names   |
+Items are newest first. When reading several pages, keep the same `until` on
+every request, so new items do not shift the pages:
+
+```bash
+curl -G localhost:8000/v1/items \
+  -H "Authorization: Bearer $SERVICE_KEY" \
+  -d tag=user:42 -d until=2026-12-13T00:00:00Z -d page=2
+```
 
 ## Replacing the master key
 
@@ -102,7 +102,7 @@ anything that creates projects first.
 1. Create a new key with the command above.
 2. Set `NEW_TELEMETRY_MASTER_KEY` to the new key, and keep the old one in
    `TELEMETRY_MASTER_KEY`.
-3. Run `python -m telemetry.replace_master_key`.
+3. Run `uv run python -m app.replace_master_key`.
 4. Set `TELEMETRY_MASTER_KEY` to the new key on Vercel and deploy again.
 
 If the script fails, every project keeps the old key.
@@ -112,8 +112,8 @@ If the script fails, every project keeps the old key.
 Run these from the `telemetry` folder, with any Postgres database:
 
 ```bash
-pip install ../encryption -e . --group development
-TEST_DATABASE_URL="postgresql://localhost/postgres" pytest
+uv sync --group development
+TEST_DATABASE_URL="postgresql://localhost/postgres" uv run pytest
 ```
 
 The tests create a schema named `telemetry_test`, and delete it afterwards.

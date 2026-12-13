@@ -6,8 +6,8 @@ from encryption_library.core import Key, create_key
 from psycopg import Connection
 from psycopg.rows import DictRow
 
-from telemetry.accounts import hash_token
-from telemetry.api_schemas import Project
+from app.services.accounts import hash_token
+from app.schemas import Project
 
 
 @dataclass

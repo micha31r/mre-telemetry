@@ -1,7 +1,3 @@
-[build-system]
-requires = ["setuptools"]
-build-backend = "setuptools.build_meta"
-
 [project]
 name = "telemetry"
 version = "0.1.0"
@@ -22,10 +18,8 @@ development = [
     "uvicorn",
 ]
 
-# The code lives directly in this folder but is imported as telemetry.
-[tool.setuptools]
-packages = ["telemetry"]
-package-dir = {"telemetry" = "."}
+[tool.pytest.ini_options]
+pythonpath = ["."]
 
 # Vercel installs with uv, which reads this path. The repo is private, so Vercel
 # cannot install the library from its Git URL.
@@ -33,4 +27,4 @@ package-dir = {"telemetry" = "."}
 encryption-library = {path = "../encryption"}
 
 [tool.vercel]
-entrypoint = "application:app"
+entrypoint = "app.main:app"

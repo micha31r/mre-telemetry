@@ -1,10 +1,9 @@
-import os, psycopg
-
 from encryption_library.core import Key
 from psycopg import Connection
-from psycopg.rows import DictRow, dict_row
+from psycopg.rows import DictRow
 
-from telemetry.projects import get_workspace_key_context, load_key
+from app.database import connect_to_database
+from app.services.projects import get_workspace_key_context, load_key
 
 
 def replace_master_key(connection: Connection[DictRow], old_key: Key, new_key: Key) -> int:
@@ -41,12 +40,7 @@ def main() -> None:
     old_key = load_key("TELEMETRY_MASTER_KEY")
     new_key = load_key("NEW_TELEMETRY_MASTER_KEY")
 
-    # Prepared statements are off for the same reason as in application.py.
-    with psycopg.connect(
-        os.environ["DATABASE_URL"],
-        prepare_threshold=None,
-        row_factory=dict_row,
-    ) as connection:
+    with connect_to_database() as connection:
         replaced_count = replace_master_key(connection, old_key, new_key)
 
     print(f"Encrypted {replaced_count} workspace keys with the new master key.")

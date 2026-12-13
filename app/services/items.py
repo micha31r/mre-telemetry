@@ -5,8 +5,8 @@ from psycopg import Connection
 from psycopg.rows import DictRow
 from psycopg.types.json import Jsonb
 
-from telemetry.api_schemas import FindItemsRequest, FoundItems, Item, ItemFilters
-from telemetry.projects import OpenProject
+from app.schemas import FindItemsRequest, FoundItems, Item, ItemFilters
+from app.services.projects import OpenProject
 
 
 # Use this condition with the parameters from _create_filter_parameters. A filter

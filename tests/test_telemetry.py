@@ -1,6 +1,6 @@
 import pytest
 
-from telemetry.replace_master_key import main as replace_master_key
+from app.replace_master_key import main as replace_master_key
 
 
 PRIVATE_TEXT = "Card declined for someone@example.com"

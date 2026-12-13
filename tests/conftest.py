@@ -5,10 +5,10 @@ from encryption_library.core import create_key
 from fastapi.testclient import TestClient
 from psycopg.conninfo import make_conninfo
 
-from telemetry.application import app
+from app.main import app
 
 
-DATABASE_SCHEMA = Path(__file__).parent.parent / "database_schema.sql"
+DATABASE_SCHEMA = Path(__file__).parent.parent / "database" / "schema.sql"
 
 
 def create_encoded_key():

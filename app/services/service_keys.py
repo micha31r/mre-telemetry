@@ -3,8 +3,8 @@ from uuid import UUID, uuid4
 from psycopg import Connection
 from psycopg.rows import DictRow
 
-from telemetry.accounts import create_token, hash_token
-from telemetry.api_schemas import GeneratedServiceKey, ServiceKey
+from app.services.accounts import create_token, hash_token
+from app.schemas import GeneratedServiceKey, ServiceKey
 
 
 def generate_service_key(
