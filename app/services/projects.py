@@ -2,8 +2,8 @@ import base64, os
 from dataclasses import dataclass
 from uuid import UUID, uuid4
 
-from auth_library.tokens import hash_token
-from encryption_library.core import Key, create_key
+from mre_auth.tokens import hash_token
+from mre_encryption.core import Key, create_key
 from psycopg import Connection
 from psycopg.rows import DictRow
 

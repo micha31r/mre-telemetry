@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Annotated
 from uuid import UUID
 
-from auth_library.schemas import Name, Text
+from mre_auth.schemas import Name, Text
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt
 
 

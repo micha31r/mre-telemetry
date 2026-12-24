@@ -1,7 +1,7 @@
 from typing import Annotated
 
-from auth_library.database import DatabaseConnection
 from fastapi import APIRouter, Depends, HTTPException, Query
+from mre_auth.database import DatabaseConnection
 
 from app.authentication import ServiceKeyProject, check_cron_secret
 from app.schemas import (

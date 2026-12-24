@@ -16,7 +16,7 @@ tables first, from the copy it installs:
 ```bash
 uv run python -c "
 from importlib.resources import files
-print(files('auth_library').joinpath('schema.sql').read_text())
+print(files('mre_auth').joinpath('schema.sql').read_text())
 " | psql "$DATABASE_URL"
 ```
 
@@ -38,7 +38,7 @@ the `details` of every encrypted project unreadable.
 ```bash
 uv run python -c "
 import base64
-from encryption_library.core import create_key
+from mre_encryption.core import create_key
 print(base64.b64encode(create_key().raw_bytes).decode())
 "
 ```

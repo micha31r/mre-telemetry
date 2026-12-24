@@ -1,5 +1,5 @@
-from auth_library.database import connect_to_database
-from encryption_library.core import Key
+from mre_auth.database import connect_to_database
+from mre_encryption.core import Key
 from psycopg import Connection
 from psycopg.rows import DictRow
 

@@ -2,16 +2,16 @@ import base64, os, psycopg, pytest
 from importlib.resources import files
 from pathlib import Path
 
-from auth_library import emails
-from encryption_library.core import create_key
 from fastapi.testclient import TestClient
+from mre_auth import emails
+from mre_encryption.core import create_key
 from psycopg.conninfo import make_conninfo
 
 from app.main import app
 
 
 SERVICE_FOLDER = Path(__file__).parent.parent
-AUTH_SCHEMA = files("auth_library").joinpath("schema.sql")
+AUTH_SCHEMA = files("mre_auth").joinpath("schema.sql")
 SERVICE_SCHEMA = SERVICE_FOLDER / "database" / "schema.sql"
 
 

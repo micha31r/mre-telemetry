@@ -1,8 +1,8 @@
 from uuid import UUID
 
-from auth_library.authentication import LoggedInAccountId
-from auth_library.database import DatabaseConnection
 from fastapi import APIRouter, HTTPException
+from mre_auth.authentication import LoggedInAccountId
+from mre_auth.database import DatabaseConnection
 
 from app.schemas import CreateProjectRequest, Project, ProjectList
 from app.services import projects

@@ -16,7 +16,7 @@ It is a FastAPI service that runs on Vercel and stores everything in Postgres.
 | `app/schemas.py`            | Checks what requests send and return         |
 | `app/replace_master_key.py` | Replaces the master key, run by hand         |
 | `database/schema.sql`       | Creates the service's own tables             |
-| `auth_library`              | Handles accounts and the database connection |
+| `mre_auth`              | Handles accounts and the database connection |
 
 The [auth library](../../auth/docs/architecture.md) is the same in every
 service, while each service has its own accounts and database.
