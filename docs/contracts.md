@@ -2,14 +2,14 @@
 
 ## Requests
 
+Signing up, logging in and every other account request come from the auth
+library, which lists them in [its contracts](../../auth/docs/contracts.md).
+
 Send the key as `Authorization: Bearer <key>`. It is a session token, a service
 key or the cron secret.
 
 | Request                        | Key     | What it does                   |
 | ------------------------------ | ------- | ------------------------------ |
-| `POST /v1/signup`              | None    | Creates an account             |
-| `POST /v1/login`               | None    | Starts a session               |
-| `POST /v1/logout`              | Session | Ends the session               |
 | `POST /v1/projects`            | Session | Creates a project              |
 | `GET /v1/projects`             | Session | Lists your projects            |
 | `DELETE /v1/projects/<id>`     | Session | Deletes a project and its data |
@@ -27,9 +27,6 @@ Bodies are JSON. `GET` and `DELETE` requests send filters in the URL.
 
 | Request                        | Sends                | Returns          |
 | ------------------------------ | -------------------- | ---------------- |
-| `POST /v1/signup`              | `email`, `password`  | Nothing          |
-| `POST /v1/login`               | `email`, `password`  | `session_token`  |
-| `POST /v1/logout`              | Nothing              | Nothing          |
 | `POST /v1/projects`            | `name`, `encryption` | The project      |
 | `GET /v1/projects`             | Nothing              | `projects`       |
 | `DELETE /v1/projects/<id>`     | Nothing              | Nothing          |
@@ -44,13 +41,6 @@ Bodies are JSON. `GET` and `DELETE` requests send filters in the URL.
 A successful request returns `200`, or `201` if it created something, or `204`
 if it returns nothing. `stored` and `deleted` are numbers of items. `total`
 counts every match, not only the items on the page.
-
-## Account
-
-| Field      | Type | Rule                                              |
-| ---------- | ---- | ------------------------------------------------- |
-| `email`    | text | One account per address, ignoring capital letters |
-| `password` | text | At least 12 characters                            |
 
 ## Project
 
@@ -107,12 +97,12 @@ Items are newest first.
 
 ## Errors
 
-| Status | When it is returned                                     |
-| ------ | ------------------------------------------------------- |
-| `401`  | The key, email or password is wrong, or a session ended |
-| `404`  | You have no project or service key with this ID         |
-| `409`  | The email already has an account                        |
-| `422`  | Something that was sent breaks a rule above             |
+| Status | When it is returned                             |
+| ------ | ----------------------------------------------- |
+| `401`  | The key is wrong, or a session ended            |
+| `404`  | You have no project or service key with this ID |
+| `409`  | The email already has an account                |
+| `422`  | Something that was sent breaks a rule above     |
 
 Each of these has a `detail` that says what is wrong.
 

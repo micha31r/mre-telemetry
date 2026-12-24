@@ -2,8 +2,8 @@ from datetime import datetime, timezone
 from typing import Annotated
 from uuid import UUID
 
+from auth_library.schemas import Name, Text
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictInt
-from shared_library.schemas import Name, Text
 
 
 # A name and a value with a colon between them, such as "user:42".

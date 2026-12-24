@@ -1,9 +1,9 @@
 import os, secrets
 from typing import Annotated
 
+from auth_library.authentication import BearerToken
+from auth_library.database import DatabaseConnection
 from fastapi import Depends, HTTPException
-from shared_library.authentication import BearerToken
-from shared_library.database import DatabaseConnection
 
 from app.services import projects
 from app.services.projects import OpenProject

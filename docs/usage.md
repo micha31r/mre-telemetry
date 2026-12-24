@@ -7,7 +7,7 @@ installed:
 
 ```bash
 uv sync --group development
-psql "$DATABASE_URL" -f ../shared/database/accounts.sql
+psql "$DATABASE_URL" -f ../auth/database/schema.sql
 psql "$DATABASE_URL" -f database/schema.sql
 ```
 
@@ -18,6 +18,10 @@ Then set these environment variables:
 | `DATABASE_URL`         | The Postgres URL, the pooled one on Vercel |
 | `TELEMETRY_MASTER_KEY` | A new key, from the command below          |
 | `CRON_SECRET`          | A long random text, sent by the daily job  |
+
+Signing up sends a confirmation email, so the service also needs the email
+settings that the [auth library](../../auth/docs/usage.md#settings) lists, along
+with any it needs for passkeys and the authenticator app.
 
 Create the master key once, and back it up outside the database. Losing it makes
 the `details` of every encrypted project unreadable.
@@ -41,17 +45,20 @@ uv run uvicorn app.main:app
 Create a Vercel project from this repo, set its root directory to `telemetry`
 and add the environment variables. Keep the setting that includes files outside
 the root directory on, because the build installs the libraries from
-`encryption` and `shared`.
+`encryption` and `auth`.
 
 `vercel.json` deletes expired items once a day.
 
 ## Example
 
-Sign up, log in, create a project and generate a service key for it:
+Sign up, confirm the email, log in, create a project and generate a service key
+for it:
 
 ```bash
 curl localhost:8000/v1/signup --json \
   '{"email": "jason@example.com", "password": "a long password"}'
+
+curl localhost:8000/v1/email/confirm --json '{"token": "<code from the email>"}'
 
 curl localhost:8000/v1/login --json \
   '{"email": "jason@example.com", "password": "a long password"}'

@@ -1,7 +1,7 @@
+from auth_library.database import connect_to_database
 from encryption_library.core import Key
 from psycopg import Connection
 from psycopg.rows import DictRow
-from shared_library.database import connect_to_database
 
 from app.services.projects import get_workspace_key_context, load_key
 

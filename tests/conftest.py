@@ -1,6 +1,7 @@
 import base64, os, psycopg, pytest
 from pathlib import Path
 
+from auth_library import emails
 from encryption_library.core import create_key
 from fastapi.testclient import TestClient
 from psycopg.conninfo import make_conninfo
@@ -9,7 +10,7 @@ from app.main import app
 
 
 SERVICE_FOLDER = Path(__file__).parent.parent
-ACCOUNTS_SCHEMA = SERVICE_FOLDER.parent / "shared" / "database" / "accounts.sql"
+AUTH_SCHEMA = SERVICE_FOLDER.parent / "auth" / "database" / "schema.sql"
 SERVICE_SCHEMA = SERVICE_FOLDER / "database" / "schema.sql"
 
 
@@ -18,8 +19,9 @@ def create_encoded_key():
 
 
 class TelemetryClient:
-    def __init__(self):
+    def __init__(self, sent_emails):
         self.http = TestClient(app)
+        self.sent_emails = sent_emails
 
     def send(self, method, path, key=None, **options):
         headers = {}
@@ -35,6 +37,8 @@ class TelemetryClient:
             "password": "a long password",
         }
         self.send("POST", "/v1/signup", json=credentials)
+        confirmation = {"token": self.sent_emails[-1].split("\n\n")[1]}
+        self.send("POST", "/v1/email/confirm", json=confirmation)
         response = self.send("POST", "/v1/login", json=credentials)
         return response.json()["session_token"]
 
@@ -84,15 +88,25 @@ def database(monkeypatch):
     with psycopg.connect(database_url, autocommit=True) as connection:
         connection.execute("DROP SCHEMA IF EXISTS telemetry_test CASCADE")
         connection.execute("CREATE SCHEMA telemetry_test")
-        connection.execute(ACCOUNTS_SCHEMA.read_bytes())
+        connection.execute(AUTH_SCHEMA.read_bytes())
         connection.execute(SERVICE_SCHEMA.read_bytes())
         yield connection
         connection.execute("DROP SCHEMA telemetry_test CASCADE")
 
 
 @pytest.fixture
-def client(database):
-    return TelemetryClient()
+def client(database, monkeypatch):
+    """
+    Collect the confirmation emails of new accounts instead of sending them.
+    """
+    sent_emails = []
+
+    def collect_email(to_address, subject, text):
+        sent_emails.append(text)
+
+    monkeypatch.setenv("APP_NAME", "Telemetry")
+    monkeypatch.setattr(emails, "send_email", collect_email)
+    return TelemetryClient(sent_emails)
 
 
 @pytest.fixture
