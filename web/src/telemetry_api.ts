@@ -1,0 +1,164 @@
+import { apiRequest } from "@mre/auth-web";
+
+
+export type Project = {
+  id: string;
+  name: string;
+  encryption: boolean;
+};
+
+export type ServiceKey = {
+  id: string;
+  project_id: string;
+  name: string;
+};
+
+export type GeneratedServiceKey = ServiceKey & {
+  service_key: string;
+};
+
+export type TagValue = string | number;
+
+export type Tags = Record<string, TagValue>;
+
+export type Item = {
+  name: string;
+  timestamp: string;
+  tags: Tags;
+  details: string | null;
+  lifespan: number | null;
+};
+
+export type NewItem = {
+  name: string;
+  tags?: Tags;
+  details?: string;
+  lifespan?: number;
+};
+
+/**
+ * Filters for finding or deleting items. Dates are ISO date-times with a time
+ * zone, and each tag is written as key:value.
+ */
+export type ItemFilters = {
+  name: string | null;
+  tags: string[];
+  since: string | null;
+  until: string | null;
+};
+
+export type FoundItems = {
+  items: Item[];
+  total: number;
+};
+
+type ProjectList = {
+  projects: Project[];
+};
+
+type ServiceKeyList = {
+  keys: ServiceKey[];
+};
+
+type StoredItems = {
+  stored: number;
+};
+
+type DeletedItems = {
+  deleted: number;
+};
+
+export async function listProjects(): Promise<Project[]> {
+  const projectList = await apiRequest<ProjectList>("GET", "/v1/projects");
+  return projectList.projects;
+}
+
+export async function createProject(name: string, encryption: boolean): Promise<Project> {
+  return apiRequest<Project>("POST", "/v1/projects", { name, encryption });
+}
+
+export async function deleteProject(projectId: string): Promise<void> {
+  await apiRequest("DELETE", `/v1/projects/${projectId}`);
+}
+
+export async function listServiceKeys(projectId: string): Promise<ServiceKey[]> {
+  const serviceKeyList = await apiRequest<ServiceKeyList>("GET", "/v1/keys");
+  const projectKeys = serviceKeyList.keys.filter((key) => key.project_id === projectId);
+  return projectKeys;
+}
+
+export async function generateServiceKey(
+  projectId: string,
+  name: string,
+): Promise<GeneratedServiceKey> {
+  return apiRequest<GeneratedServiceKey>("POST", "/v1/keys/generate", {
+    project_id: projectId,
+    name,
+  });
+}
+
+export async function deleteServiceKey(keyId: string): Promise<void> {
+  await apiRequest("DELETE", `/v1/keys/${keyId}`);
+}
+
+export function hasAnyFilter(filters: ItemFilters): boolean {
+  const hasName = filters.name !== null;
+  const hasTags = filters.tags.length > 0;
+  const hasDates = filters.since !== null || filters.until !== null;
+  return hasName || hasTags || hasDates;
+}
+
+function buildFilterParameters(filters: ItemFilters): URLSearchParams {
+  const parameters = new URLSearchParams();
+
+  if (filters.name !== null) {
+    parameters.append("name", filters.name);
+  }
+
+  for (const tag of filters.tags) {
+    parameters.append("tag", tag);
+  }
+
+  if (filters.since !== null) {
+    parameters.append("since", filters.since);
+  }
+
+  if (filters.until !== null) {
+    parameters.append("until", filters.until);
+  }
+
+  return parameters;
+}
+
+export async function findItems(
+  projectId: string,
+  filters: ItemFilters,
+  page: number,
+  limit: number,
+): Promise<FoundItems> {
+  const parameters = buildFilterParameters(filters);
+  parameters.append("page", String(page));
+  parameters.append("limit", String(limit));
+
+  const path = `/v1/projects/${projectId}/items?${parameters}`;
+  return apiRequest<FoundItems>("GET", path);
+}
+
+export async function addItem(projectId: string, item: NewItem): Promise<void> {
+  const body = {
+    items: [item],
+  };
+
+  await apiRequest<StoredItems>("POST", `/v1/projects/${projectId}/items`, body);
+}
+
+/**
+ * Deletes every item of the project that matches the filters and returns how
+ * many were deleted. The backend refuses a request with no filters.
+ */
+export async function deleteItems(projectId: string, filters: ItemFilters): Promise<number> {
+  const parameters = buildFilterParameters(filters);
+  const path = `/v1/projects/${projectId}/items?${parameters}`;
+  const deletedItems = await apiRequest<DeletedItems>("DELETE", path);
+  return deletedItems.deleted;
+}
