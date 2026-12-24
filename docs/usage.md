@@ -7,18 +7,12 @@ installed:
 
 ```bash
 uv sync --group development
-psql "$DATABASE_URL" -f database/schema.sql
+cat ../auth/database/*.sql database/*.sql | psql "$DATABASE_URL"
 ```
 
-The second command creates the service's own tables. Create the auth library's
-tables first, from the copy it installs:
-
-```bash
-uv run python -c "
-from importlib.resources import files
-print(files('mre_auth.tables').joinpath('schema.sql').read_text())
-" | psql "$DATABASE_URL"
-```
+The second command creates the auth library's tables, then the service's own.
+See [changing the tables](../../README.md#changing-the-tables) for a database
+that already has some of them.
 
 Then set these environment variables:
 

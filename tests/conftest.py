@@ -11,8 +11,8 @@ from app.main import app
 
 
 SERVICE_FOLDER = Path(__file__).parent.parent
-AUTH_SCHEMA = files("mre_auth.tables").joinpath("schema.sql")
-SERVICE_SCHEMA = SERVICE_FOLDER / "database" / "schema.sql"
+AUTH_TABLES = sorted(files("mre_auth.tables").iterdir(), key=lambda file: file.name)
+SERVICE_TABLES = sorted((SERVICE_FOLDER / "database").iterdir())
 
 
 def create_encoded_key():
@@ -92,8 +92,10 @@ def database(monkeypatch):
     with psycopg.connect(database_url, autocommit=True) as connection:
         connection.execute("DROP SCHEMA IF EXISTS telemetry_test CASCADE")
         connection.execute("CREATE SCHEMA telemetry_test")
-        connection.execute(AUTH_SCHEMA.read_bytes())
-        connection.execute(SERVICE_SCHEMA.read_bytes())
+
+        for file in [*AUTH_TABLES, *SERVICE_TABLES]:
+            connection.execute(file.read_bytes())
+
         yield connection
         connection.execute("DROP SCHEMA telemetry_test CASCADE")
 

@@ -11,7 +11,7 @@ telemetry/
 │   ├── replace_master_key.py
 │   ├── routes/             # one file for each group of requests
 │   └── services/           # the work behind each request
-├── database/schema.sql
+├── database/               # creates the tables, in order
 ├── docs/
 ├── tests/
 └── web/                    # a web app to browse projects and items
