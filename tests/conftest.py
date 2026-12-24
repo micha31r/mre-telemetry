@@ -106,8 +106,9 @@ def client(database, monkeypatch):
         sent_emails.append(text)
 
     monkeypatch.setenv("APP_NAME", "Telemetry")
-    monkeypatch.setattr(emails, "send_email", collect_email)
-    return TelemetryClient(sent_emails)
+    emails.set_email_sender(collect_email)
+    yield TelemetryClient(sent_emails)
+    emails.set_email_sender(emails.send_email_with_smtp)
 
 
 @pytest.fixture
