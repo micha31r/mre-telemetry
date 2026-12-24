@@ -67,7 +67,8 @@ for it:
 curl localhost:8000/v1/signup --json \
   '{"email": "jason@example.com", "password": "a long password"}'
 
-curl localhost:8000/v1/email/confirm --json '{"token": "<code from the email>"}'
+curl localhost:8000/v1/email/confirm \
+  --json '{"email": "jason@example.com", "code": "<code from the email>"}'
 
 curl localhost:8000/v1/login --json \
   '{"email": "jason@example.com", "password": "a long password"}'
