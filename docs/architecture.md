@@ -16,7 +16,7 @@ It is a FastAPI service that runs on Vercel and stores everything in Postgres.
 | `app/schemas.py`            | Checks what requests send and return         |
 | `app/replace_master_key.py` | Replaces the master key, run by hand         |
 | `database/schema.sql`       | Creates the service's own tables             |
-| `mre_auth`              | Handles accounts and the database connection |
+| `mre_auth`                  | Handles accounts and the database connection |
 
 The [auth library](../../auth/docs/architecture.md) is the same in every
 service, while each service has its own accounts and database.
@@ -44,7 +44,7 @@ belongs to one project, so it can only reach the items of that project.
 
 | Key           | Who holds it     | What it opens                      |
 | ------------- | ---------------- | ---------------------------------- |
-| Session token | The developer    | Their projects and service keys    |
+| Session token | The developer    | Their projects, keys and items     |
 | Service key   | The app's server | The items of one project           |
 | Cron secret   | Vercel           | The daily job                      |
 | Master key    | This service     | The workspace key of every project |

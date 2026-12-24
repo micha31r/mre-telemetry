@@ -6,37 +6,48 @@ Signing up, logging in and every other account request come from the auth
 library, which lists them in [its contracts](../../auth/docs/contracts.md).
 
 Send the key as `Authorization: Bearer <key>`. It is a session token, a service
-key or the cron secret.
+key or the cron secret. A browser can send the `session` cookie that logging in
+sets, instead of the session token.
 
-| Request                        | Key     | What it does                   |
-| ------------------------------ | ------- | ------------------------------ |
-| `POST /v1/projects`            | Session | Creates a project              |
-| `GET /v1/projects`             | Session | Lists your projects            |
-| `DELETE /v1/projects/<id>`     | Session | Deletes a project and its data |
-| `POST /v1/keys/generate`       | Session | Generates a service key        |
-| `GET /v1/keys`                 | Session | Lists your service keys        |
-| `DELETE /v1/keys/<id>`         | Session | Deletes a service key          |
-| `POST /v1/items`               | Service | Adds items                     |
-| `GET /v1/items`                | Service | Finds items                    |
-| `DELETE /v1/items`             | Service | Deletes matching items         |
-| `GET /v1/delete_expired_items` | Cron    | Deletes expired items          |
+Apps add and read items with a service key, while the owner of a project reaches
+the same items through `/v1/projects/<id>/items` with their login, such as from
+a dashboard.
+
+| Request                          | Key     | What it does                   |
+| -------------------------------- | ------- | ------------------------------ |
+| `POST /v1/projects`              | Session | Creates a project              |
+| `GET /v1/projects`               | Session | Lists your projects            |
+| `DELETE /v1/projects/<id>`       | Session | Deletes a project and its data |
+| `POST /v1/keys/generate`         | Session | Generates a service key        |
+| `GET /v1/keys`                   | Session | Lists your service keys        |
+| `DELETE /v1/keys/<id>`           | Session | Deletes a service key          |
+| `POST /v1/items`                 | Service | Adds items                     |
+| `GET /v1/items`                  | Service | Finds items                    |
+| `DELETE /v1/items`               | Service | Deletes matching items         |
+| `POST /v1/projects/<id>/items`   | Session | Adds items to your project     |
+| `GET /v1/projects/<id>/items`    | Session | Finds your project's items     |
+| `DELETE /v1/projects/<id>/items` | Session | Deletes your matching items    |
+| `GET /v1/delete_expired_items`   | Cron    | Deletes expired items          |
 
 ## What they send and return
 
 Bodies are JSON. `GET` and `DELETE` requests send filters in the URL.
 
-| Request                        | Sends                | Returns          |
-| ------------------------------ | -------------------- | ---------------- |
-| `POST /v1/projects`            | `name`, `encryption` | The project      |
-| `GET /v1/projects`             | Nothing              | `projects`       |
-| `DELETE /v1/projects/<id>`     | Nothing              | Nothing          |
-| `POST /v1/keys/generate`       | `project_id`, `name` | The service key  |
-| `GET /v1/keys`                 | Nothing              | `keys`           |
-| `DELETE /v1/keys/<id>`         | Nothing              | Nothing          |
-| `POST /v1/items`               | `items`              | `stored`         |
-| `GET /v1/items`                | Filters, page        | `items`, `total` |
-| `DELETE /v1/items`             | At least one filter  | `deleted`        |
-| `GET /v1/delete_expired_items` | Nothing              | `deleted`        |
+| Request                          | Sends                | Returns          |
+| -------------------------------- | -------------------- | ---------------- |
+| `POST /v1/projects`              | `name`, `encryption` | The project      |
+| `GET /v1/projects`               | Nothing              | `projects`       |
+| `DELETE /v1/projects/<id>`       | Nothing              | Nothing          |
+| `POST /v1/keys/generate`         | `project_id`, `name` | The service key  |
+| `GET /v1/keys`                   | Nothing              | `keys`           |
+| `DELETE /v1/keys/<id>`           | Nothing              | Nothing          |
+| `POST /v1/items`                 | `items`              | `stored`         |
+| `GET /v1/items`                  | Filters, page        | `items`, `total` |
+| `DELETE /v1/items`               | At least one filter  | `deleted`        |
+| `POST /v1/projects/<id>/items`   | `items`              | `stored`         |
+| `GET /v1/projects/<id>/items`    | Filters, page        | `items`, `total` |
+| `DELETE /v1/projects/<id>/items` | At least one filter  | `deleted`        |
+| `GET /v1/delete_expired_items`   | Nothing              | `deleted`        |
 
 A successful request returns `200`, or `201` if it created something, or `204`
 if it returns nothing. `stored` and `deleted` are numbers of items. `total`

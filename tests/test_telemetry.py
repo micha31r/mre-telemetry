@@ -163,3 +163,39 @@ def test_replacing_the_master_key_keeps_details_readable(client, monkeypatch, ne
     monkeypatch.setenv("TELEMETRY_MASTER_KEY", new_master_key)
 
     assert client.find_items(service_key)["items"] == [PAYMENT_FAILED]
+
+
+def test_the_owner_reaches_items_with_their_login(client):
+    alice_token = client.log_in_as_new_account("alice@example.com")
+    bob_token = client.log_in_as_new_account("bob@example.com")
+    project_id, service_key = client.create_project_with_key(alice_token)
+    client.add_items(service_key, [PAYMENT_FAILED])
+    path = f"/v1/projects/{project_id}/items"
+
+    found = client.send("GET", path, alice_token).json()
+    assert found["items"] == [PAYMENT_FAILED]
+
+    page_view = create_page_view(user="42", day=1)
+    response = client.send("POST", path, alice_token, json={"items": [page_view]})
+    assert response.status_code == 201
+    assert client.find_items(service_key)["total"] == 2
+
+    response = client.send("DELETE", f"{path}?name=page.viewed", alice_token)
+    assert response.json() == {"deleted": 1}
+
+    # Another account and a service key cannot use these requests.
+    assert client.send("GET", path, bob_token).status_code == 404
+    assert client.send("POST", path, bob_token, json={"items": [page_view]}).status_code == 404
+    assert client.send("DELETE", f"{path}?name=payment.failed", bob_token).status_code == 404
+    assert client.send("GET", path, service_key).status_code == 401
+    assert client.send("DELETE", path, alice_token).status_code == 422
+
+
+def test_a_missing_master_key_is_named(client, monkeypatch):
+    session_token = client.log_in_as_new_account("jason@example.com")
+    monkeypatch.delenv("TELEMETRY_MASTER_KEY")
+
+    response = client.send("POST", "/v1/projects", session_token, json={"name": "Notes"})
+    assert response.status_code == 503
+    assert "TELEMETRY_MASTER_KEY" in response.json()["detail"]
+

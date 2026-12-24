@@ -13,7 +13,8 @@ telemetry/
 │   └── services/           # the work behind each request
 ├── database/schema.sql
 ├── docs/
-└── tests/
+├── tests/
+└── web/                    # a web app to browse projects and items
 ```
 
 Accounts, two-factor authentication and the database connection come from the

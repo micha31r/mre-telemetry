@@ -109,6 +109,7 @@ def client(database, monkeypatch):
         sent_emails.append(text)
 
     monkeypatch.setenv("APP_NAME", "Telemetry")
+    monkeypatch.delenv("SIGN_UP", raising=False)
     emails.set_email_sender(collect_email)
     yield TelemetryClient(sent_emails)
     emails.set_email_sender(emails.send_email_with_smtp)

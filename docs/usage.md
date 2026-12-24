@@ -32,6 +32,9 @@ Signing up sends a confirmation email, so the service also needs the email
 settings that the [auth library](../../auth/docs/usage.md#settings) lists, along
 with any it needs for passkeys and the authenticator app.
 
+Only you use telemetry, so once you have signed up and confirmed your email, set
+`SIGN_UP` to `closed`. Nobody else can then sign up and store data in it.
+
 Create the master key once, and back it up outside the database. Losing it makes
 the `details` of every encrypted project unreadable.
 

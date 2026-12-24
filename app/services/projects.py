@@ -1,7 +1,8 @@
-import base64, os
+import base64
 from dataclasses import dataclass
 from uuid import UUID, uuid4
 
+from mre_auth.settings import require_setting
 from mre_auth.tokens import hash_token
 from mre_encryption.core import Key, create_key
 from psycopg import Connection
@@ -19,7 +20,7 @@ class OpenProject:
 
 
 def load_key(environment_variable: str) -> Key:
-    return Key(base64.b64decode(os.environ[environment_variable]))
+    return Key(base64.b64decode(require_setting(environment_variable)))
 
 
 def get_workspace_key_context(project_id: UUID) -> str:
@@ -97,6 +98,33 @@ def open_project(connection: Connection[DictRow], service_key: str) -> OpenProje
     if project is None:
         return None
 
+    return _open(project)
+
+
+def open_owned_project(
+    connection: Connection[DictRow],
+    account_id: UUID,
+    project_id: UUID,
+) -> OpenProject | None:
+    """
+    Open a project for its owner, or return None if the account has no such
+    project.
+    """
+    project = connection.execute(
+        "SELECT id, encrypted_workspace_key FROM projects WHERE id = %s AND account_id = %s",
+        [
+            project_id,
+            account_id,
+        ],
+    ).fetchone()
+
+    if project is None:
+        return None
+
+    return _open(project)
+
+
+def _open(project: DictRow) -> OpenProject:
     if project["encrypted_workspace_key"] is None:
         return OpenProject(project["id"], None)
 
