@@ -13,7 +13,7 @@ npm run dev
 ```
 
 Open `http://localhost:5173`. Vite forwards every `/v1` request to
-`https://mre-telemetry.vercel.app`, as set in `vite.config.ts`.
+`http://localhost:8000`, where the [telemetry service](../docs/usage.md) runs.
 
 `npm run build` checks the types and builds the site into `dist`.
 
