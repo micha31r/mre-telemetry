@@ -8,7 +8,7 @@ telemetry/
 │   ├── main.py             # starts the API
 │   ├── authentication.py   # checks service keys
 │   ├── schemas.py          # what requests send and return
-│   ├── replace_master_key.py
+│   ├── replace_master_key.py  # run by hand
 │   ├── routes/             # one file for each group of requests
 │   └── services/           # the work behind each request
 ├── database/               # creates the tables, in order

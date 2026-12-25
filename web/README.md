@@ -32,10 +32,6 @@ path to `index.html`.
 
 ## Passkeys
 
-A passkey belongs to one website, so the telemetry backend's `PASSKEY_RP_ID`
-and `PASSKEY_ORIGIN` must match this site's address.
-
-| Setting          | Production                      | Development             |
-| ---------------- | ------------------------------- | ----------------------- |
-| `PASSKEY_RP_ID`  | `telemetry.example.com`         | `localhost`             |
-| `PASSKEY_ORIGIN` | `https://telemetry.example.com` | `http://localhost:5173` |
+A passkey belongs to one website, so the telemetry service's `PASSKEY_RP_ID` and
+`PASSKEY_ORIGIN` must match this site's address, such as `localhost` and
+`http://localhost:5173` in development.

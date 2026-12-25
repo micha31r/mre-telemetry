@@ -6,8 +6,8 @@ Signing up, logging in and every other account request come from the auth
 library, which lists them in [its contracts](../../auth/docs/contracts.md).
 
 Send the key as `Authorization: Bearer <key>`. It is a session token, a service
-key or the cron secret. A browser can send the `session` cookie that logging in
-sets, instead of the session token.
+key or the cron secret. A browser can send the `__Host-session` cookie that
+logging in sets, instead of the session token.
 
 Apps add and read items with a service key, while the owner of a project reaches
 the same items through `/v1/projects/<id>/items` with their login, such as from
