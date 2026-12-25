@@ -11,6 +11,7 @@ export type ServiceKey = {
   id: string;
   project_id: string;
   name: string;
+  can_delete: boolean;
 };
 
 export type GeneratedServiceKey = ServiceKey & {
@@ -110,10 +111,12 @@ export async function listServiceKeys(projectId: string): Promise<ServiceKey[]> 
 export async function generateServiceKey(
   projectId: string,
   name: string,
+  canDelete: boolean,
 ): Promise<GeneratedServiceKey> {
   return apiRequest<GeneratedServiceKey>("POST", "/v1/keys/generate", {
     project_id: projectId,
     name,
+    can_delete: canDelete,
   });
 }
 

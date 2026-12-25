@@ -155,6 +155,7 @@ def test_deleting_a_service_key_stops_only_that_key(client):
         "id": new_key["id"],
         "project_id": project["id"],
         "name": "Website",
+        "can_delete": False,
     }
     assert listed_keys == [expected_key]
 
@@ -185,10 +186,37 @@ def test_only_the_owner_reads_and_deletes_items(client):
         query = "?name=payment.failed"
         assert client.send(method, f"{path}{query}", bob_token).status_code == 404
         assert client.send(method, f"{path}{query}", service_key).status_code == 401
-        assert client.send(method, f"/v1/items{query}", service_key).status_code == 405
+
+    assert client.send("GET", "/v1/items", service_key).status_code == 405
+    response = client.send("DELETE", "/v1/items?name=payment.failed", service_key)
+    assert response.status_code == 403
 
     response = client.send("DELETE", f"{path}?name=payment.failed", alice_token)
     assert response.json() == {"deleted": 1}
+
+
+def test_a_service_key_can_be_allowed_to_delete(client):
+    session_token = client.log_in_as_new_account("jason@example.com")
+    project = client.create_project(session_token)
+    other_project_id, other_key = client.create_project_with_key(session_token)
+    generated_key = client.generate_key(session_token, project["id"], can_delete=True)
+    service_key = generated_key["service_key"]
+    assert generated_key["can_delete"]
+
+    items = [
+        create_page_view(user="42", day=1),
+        create_page_view(user="7", day=1),
+    ]
+    client.add_items(service_key, items)
+    client.add_items(other_key, items)
+
+    # It deletes only what matches, only in its own project, and still cannot read.
+    assert client.send("DELETE", "/v1/items", service_key).status_code == 422
+    response = client.send("DELETE", "/v1/items?tag=user:42", service_key)
+    assert response.json() == {"deleted": 1}
+    assert client.find_items(session_token, project["id"])["total"] == 1
+    assert client.find_items(session_token, other_project_id)["total"] == 2
+    assert client.send("GET", "/v1/items", service_key).status_code == 405
 
 
 def test_items_are_summarised(client):

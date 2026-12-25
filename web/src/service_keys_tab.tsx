@@ -1,11 +1,13 @@
 import {
   Button,
   Card,
+  Description,
   FieldError,
   Input,
   Label,
   Modal,
   Spinner,
+  Switch,
   Table,
   TextField,
 } from "@heroui/react";
@@ -43,9 +45,7 @@ export function ServiceKeysTab({ projectId }: { projectId: string }) {
       <Card>
         <Card.Header>
           <Card.Title>Service keys</Card.Title>
-          <Card.Description>
-            Your apps send and read this project's items with these keys.
-          </Card.Description>
+          <Card.Description>Your apps add items to this project with these keys.</Card.Description>
         </Card.Header>
         <Card.Content className="flex flex-col gap-4">
           <ErrorAlert error={loading.error} />
@@ -73,12 +73,14 @@ function ServiceKeyTable({ serviceKeys, onServiceKeyDeleted }: ServiceKeyTablePr
         <Table.Content aria-label="Service keys">
           <Table.Header>
             <Table.Column isRowHeader>Name</Table.Column>
+            <Table.Column>Can delete</Table.Column>
             <Table.Column>Actions</Table.Column>
           </Table.Header>
           <Table.Body renderEmptyState={() => "This project has no service keys yet."}>
             {serviceKeys.map((serviceKey) => (
               <Table.Row key={serviceKey.id} id={serviceKey.id}>
                 <Table.Cell>{serviceKey.name}</Table.Cell>
+                <Table.Cell>{serviceKey.can_delete ? "Yes" : "No"}</Table.Cell>
                 <Table.Cell>
                   <ConfirmDeleteButton
                     buttonLabel="Delete"
@@ -107,7 +109,9 @@ type GenerateServiceKeyCardProps = {
 
 function GenerateServiceKeyCard({ projectId, onServiceKeyGenerated }: GenerateServiceKeyCardProps) {
   async function generateKey(fields: FormData) {
-    const newKey = await generateServiceKey(projectId, readField(fields, "name"));
+    const name = readField(fields, "name");
+    const canDelete = readField(fields, "can_delete") === "on";
+    const newKey = await generateServiceKey(projectId, name, canDelete);
     onServiceKeyGenerated(newKey);
   }
 
@@ -123,6 +127,18 @@ function GenerateServiceKeyCard({ projectId, onServiceKeyGenerated }: GenerateSe
             <Input placeholder="Such as the app that will use it" />
             <FieldError />
           </TextField>
+          <Switch name="can_delete" value="on">
+            <Switch.Content>
+              <Switch.Control>
+                <Switch.Thumb />
+              </Switch.Control>
+              Can also delete
+            </Switch.Content>
+            <Description>
+              For an app that deletes items itself, such as when someone closes their account. If
+              the key leaks, whoever has it can delete this project's items.
+            </Description>
+          </Switch>
         </SubmitForm>
       </Card.Content>
     </Card>

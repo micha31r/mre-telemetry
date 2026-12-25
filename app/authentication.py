@@ -6,7 +6,7 @@ from fastapi import Depends, HTTPException
 from mre_auth.authentication import BearerToken, LoggedInAccountId
 from mre_auth.database import DatabaseConnection
 
-from app.services import projects
+from app.services import projects, service_keys
 from app.services.projects import OpenProject
 
 
@@ -15,6 +15,17 @@ def check_service_key(service_key: BearerToken, connection: DatabaseConnection) 
 
     if project is None:
         raise HTTPException(401, "The service key is wrong.")
+
+    return project
+
+
+def check_deleting_service_key(
+    service_key: BearerToken,
+    project: Annotated[OpenProject, Depends(check_service_key)],
+    connection: DatabaseConnection,
+) -> OpenProject:
+    if not service_keys.can_delete_items(connection, service_key):
+        raise HTTPException(403, "This service key can only add items.")
 
     return project
 
@@ -40,4 +51,5 @@ def check_project_owner(
 
 
 ServiceKeyProject = Annotated[OpenProject, Depends(check_service_key)]
+DeletingServiceKeyProject = Annotated[OpenProject, Depends(check_deleting_service_key)]
 OwnedProject = Annotated[OpenProject, Depends(check_project_owner)]

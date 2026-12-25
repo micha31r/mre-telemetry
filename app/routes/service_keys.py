@@ -22,6 +22,7 @@ def generate_service_key(
         account_id,
         request.project_id,
         request.name,
+        request.can_delete,
     )
 
     if generated_key is None:

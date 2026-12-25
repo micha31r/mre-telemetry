@@ -42,12 +42,14 @@ class ProjectList(BaseModel):
 class GenerateServiceKeyRequest(BaseModel):
     project_id: UUID
     name: Name
+    can_delete: bool = False
 
 
 class ServiceKey(BaseModel):
     id: UUID
     project_id: UUID
     name: str
+    can_delete: bool
 
 
 class GeneratedServiceKey(ServiceKey):

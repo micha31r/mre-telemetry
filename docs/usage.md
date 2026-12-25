@@ -104,12 +104,23 @@ curl -G "localhost:8000/v1/projects/$PROJECT_ID/summary" \
   -d group_by=user -d sum=seconds
 ```
 
+An app that has to delete items itself, such as when someone closes their
+account, needs a key generated with `"can_delete": true`:
+
+```bash
+curl -X DELETE "localhost:8000/v1/items?tag=user:42" \
+  -H "Authorization: Bearer $SERVICE_KEY"
+```
+
+Keep the other keys without it. A leaked key that can delete could empty its
+project.
+
 See [contracts](contracts.md) for every request, field and limit. The running
 service also lists them at `/docs`.
 
 ## Replacing a service key
 
-1. Generate a new key for the project.
+1. Generate a new key for the project, with the same `can_delete`.
 2. Switch the app to the new key.
 3. Delete the old key with `DELETE /v1/keys/<id>`. `GET /v1/keys` lists the IDs.
 

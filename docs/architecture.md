@@ -25,14 +25,15 @@ every request.
 ```
 
 Deleting a project also deletes its service keys and items. A service key
-belongs to one project, and can only add items to it.
+belongs to one project. It adds items to it, and can also delete them if the
+developer allowed that when generating it.
 
 ## Keys
 
 | Key           | Who holds it     | What it opens                      |
 | ------------- | ---------------- | ---------------------------------- |
 | Session token | The developer    | Their projects, keys and items     |
-| Service key   | The app's server | Adding items to one project        |
+| Service key   | The app's server | Adding to one project, or deleting |
 | Cron secret   | Vercel           | The daily job                      |
 | Master key    | This service     | The workspace key of every project |
 
@@ -91,6 +92,7 @@ only kind its scheduler sends.
 | What leaks              | What is affected                                   |
 | ----------------------- | -------------------------------------------------- |
 | Service key             | False items in one project, until it is deleted    |
+| One that can delete     | The items of that project can be deleted too       |
 | Password                | Everything in that account                         |
 | Session token           | The same, until the session ends                   |
 | Master key              | Nothing by itself                                  |

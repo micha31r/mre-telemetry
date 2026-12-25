@@ -3,7 +3,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from mre_auth.database import DatabaseConnection
 
-from app.authentication import OwnedProject, ServiceKeyProject, check_cron_secret
+from app.authentication import (
+    DeletingServiceKeyProject,
+    OwnedProject,
+    ServiceKeyProject,
+    check_cron_secret,
+)
 from app.schemas import (
     AddItemsRequest,
     DeletedItems,
@@ -20,6 +25,17 @@ from app.services import items
 router = APIRouter()
 
 
+def check_has_filter(filters: Annotated[ItemFilters, Query()]) -> ItemFilters:
+    if not filters.model_fields_set:
+        raise HTTPException(422, "Send at least one filter.")
+
+    return filters
+
+
+# Without a filter, a request would delete every item of the project.
+DeleteFilters = Annotated[ItemFilters, Depends(check_has_filter)]
+
+
 @router.post("/v1/items", status_code=201)
 def add_items(
     request: AddItemsRequest,
@@ -30,8 +46,17 @@ def add_items(
     return StoredItems(stored=len(request.items))
 
 
+# No service key can read items, so a leaked one does not show them.
+@router.delete("/v1/items")
+def delete_items(
+    filters: DeleteFilters,
+    project: DeletingServiceKeyProject,
+    connection: DatabaseConnection,
+) -> DeletedItems:
+    return DeletedItems(deleted=items.delete_items(connection, project, filters))
+
+
 # The owner of a project reaches its items with their login, such as from the website.
-# A service key only adds items, so a leaked one cannot read or delete them.
 
 
 @router.post("/v1/projects/{project_id}/items", status_code=201)
@@ -55,13 +80,10 @@ def find_project_items(
 
 @router.delete("/v1/projects/{project_id}/items")
 def delete_project_items(
-    filters: Annotated[ItemFilters, Query()],
+    filters: DeleteFilters,
     project: OwnedProject,
     connection: DatabaseConnection,
 ) -> DeletedItems:
-    if not filters.model_fields_set:
-        raise HTTPException(422, "Send at least one filter.")
-
     return DeletedItems(deleted=items.delete_items(connection, project, filters))
 
 

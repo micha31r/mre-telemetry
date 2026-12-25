@@ -44,10 +44,11 @@ class TelemetryClient:
         }
         return self.send("POST", "/v1/projects", session_token, json=body).json()
 
-    def generate_key(self, session_token, project_id):
+    def generate_key(self, session_token, project_id, **options):
         body = {
             "project_id": project_id,
             "name": "Website",
+            **options,
         }
         response = self.send("POST", "/v1/keys/generate", session_token, json=body)
         assert response.status_code == 201

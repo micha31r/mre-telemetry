@@ -9,8 +9,9 @@ Send the key as `Authorization: Bearer <key>`. It is a session token, a service
 key or the cron secret. A browser can send the `__Host-session` cookie that
 logging in sets, instead of the session token.
 
-Apps add items with a service key, which can do nothing else. The owner of a
-project reads and deletes them with their login, such as from the website.
+Apps add items with a service key. It can also delete them if `can_delete` was
+set when it was generated, and it can never read them. The owner of a project
+reads and deletes items with their login, such as from the website.
 
 | Request                          | Key     | What it does                   |
 | -------------------------------- | ------- | ------------------------------ |
@@ -21,6 +22,7 @@ project reads and deletes them with their login, such as from the website.
 | `GET /v1/keys`                   | Session | Lists your service keys        |
 | `DELETE /v1/keys/<id>`           | Session | Deletes a service key          |
 | `POST /v1/items`                 | Service | Adds items                     |
+| `DELETE /v1/items`               | Service | Deletes matching items         |
 | `POST /v1/projects/<id>/items`   | Session | Adds items to your project     |
 | `GET /v1/projects/<id>/items`    | Session | Finds your project's items     |
 | `DELETE /v1/projects/<id>/items` | Session | Deletes your matching items    |
@@ -36,10 +38,11 @@ Bodies are JSON. `GET` and `DELETE` requests send filters in the URL.
 | `POST /v1/projects`              | `name`, `encryption` | The project      |
 | `GET /v1/projects`               | Nothing              | `projects`       |
 | `DELETE /v1/projects/<id>`       | Nothing              | Nothing          |
-| `POST /v1/keys/generate`         | `project_id`, `name` | The service key  |
+| `POST /v1/keys/generate`         | The key's fields     | The service key  |
 | `GET /v1/keys`                   | Nothing              | `keys`           |
 | `DELETE /v1/keys/<id>`           | Nothing              | Nothing          |
 | `POST /v1/items`                 | `items`              | `stored`         |
+| `DELETE /v1/items`               | At least one filter  | `deleted`        |
 | `POST /v1/projects/<id>/items`   | `items`              | `stored`         |
 | `GET /v1/projects/<id>/items`    | Filters, page        | `items`, `total` |
 | `DELETE /v1/projects/<id>/items` | At least one filter  | `deleted`        |
@@ -60,12 +63,13 @@ counts every match, not only the items on the page.
 
 ## Service key
 
-| Field         | Type | Rule                                |
-| ------------- | ---- | ----------------------------------- |
-| `id`          | UUID | Set by the service                  |
-| `project_id`  | UUID | Required, one of your projects      |
-| `name`        | text | Required                            |
-| `service_key` | text | Returned once, when it is generated |
+| Field         | Type          | Rule                                |
+| ------------- | ------------- | ----------------------------------- |
+| `id`          | UUID          | Set by the service                  |
+| `project_id`  | UUID          | Required, one of your projects      |
+| `name`        | text          | Required                            |
+| `can_delete`  | true or false | False if left out, and then fixed   |
+| `service_key` | text          | Returned once, when it is generated |
 
 ## Item
 
@@ -126,6 +130,7 @@ A `value` is null for the items without the tag.
 | Status | When it is returned                             |
 | ------ | ----------------------------------------------- |
 | `401`  | The key is wrong, or a session ended            |
+| `403`  | The service key can only add items              |
 | `404`  | You have no project or service key with this ID |
 | `409`  | The email already has an account                |
 | `422`  | Something that was sent breaks a rule above     |
