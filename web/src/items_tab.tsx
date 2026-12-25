@@ -289,7 +289,7 @@ function FilterDialog({ filters, onFilter }: FilterDialogProps) {
       >
         <Label>Tags</Label>
         <TextArea placeholder="user:42" />
-        <Description>One key:value on each line. Items must match all of them.</Description>
+        <Description>One key:value per line. Items must match all of them.</Description>
         <FieldError />
       </TextField>
       <TextField
@@ -498,7 +498,6 @@ function AddItemDialog({ projectId, onItemAdded }: AddItemDialogProps) {
         </Button>
       }
       title="Add an item"
-      description="Its time is now."
       submitLabel="Add item"
       onSubmit={add}
     >
@@ -530,7 +529,7 @@ function AddItemDialog({ projectId, onItemAdded }: AddItemDialogProps) {
           <NumberField.Input />
           <NumberField.IncrementButton />
         </NumberField.Group>
-        <Description>Leave it empty to keep the item forever.</Description>
+        <Description>Leave empty to keep it forever.</Description>
         <FieldError />
       </NumberField>
     </FormDialog>

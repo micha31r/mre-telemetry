@@ -26,6 +26,7 @@ export function App() {
           label: "Projects",
           icon: <Folder />,
           content: projectsScreen,
+          isWide: openProject !== null,
         },
       ]}
     />

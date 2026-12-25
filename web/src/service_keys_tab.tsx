@@ -43,7 +43,7 @@ export function ServiceKeysTab({ projectId }: { projectId: string }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <p className="text-sm text-muted">Your apps add items to this project with these keys.</p>
+        <p className="text-sm text-muted">Your apps use these to add items.</p>
         <NewServiceKeyDialog projectId={projectId} onServiceKeyGenerated={showGeneratedKey} />
       </div>
       <ErrorAlert error={loading.error} />
@@ -98,7 +98,7 @@ function ServiceKeyTable({ serviceKeys, onServiceKeyDeleted }: ServiceKeyTablePr
                         </Button>
                       }
                       title={`Delete ${serviceKey.name}?`}
-                      description="Apps that use this key stop working until they get a new one."
+                      description="Apps that use this key will stop working."
                       submitLabel="Delete"
                       submitVariant="danger"
                       onSubmit={async () => {
@@ -155,8 +155,7 @@ function NewServiceKeyDialog({ projectId, onServiceKeyGenerated }: NewServiceKey
           Can also delete
         </Switch.Content>
         <Description>
-          For an app that deletes items itself, such as when someone closes their account. If
-          the key leaks, whoever has it can delete this project's items.
+          Only for apps that delete items themselves. A leaked key could delete them too.
         </Description>
       </Switch>
     </FormDialog>
@@ -197,10 +196,7 @@ function GeneratedKeyModal({ generatedKey, onClose }: GeneratedKeyModalProps) {
             <Modal.Heading>Your new service key</Modal.Heading>
           </Modal.Header>
           <Modal.Body className="flex flex-col gap-4">
-            <p>
-              Copy it into your app now. It is shown only this once, so if you lose it, generate
-              a new key.
-            </p>
+            <p>Copy it now, it is only shown once.</p>
             <TextField isReadOnly value={generatedKey?.service_key ?? ""} variant="secondary">
               <Label>Service key</Label>
               <Input />

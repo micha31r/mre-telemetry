@@ -40,10 +40,7 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Projects"
-        description="Each project keeps its own items and service keys."
-      >
+      <PageHeader title="Projects">
         <NewProjectDialog onProjectCreated={loadProjects} />
       </PageHeader>
       <ErrorAlert error={loading.error} />
@@ -103,7 +100,7 @@ function ProjectTable({ projects, onOpenProject, onProjectDeleted }: ProjectTabl
                         </Button>
                       }
                       title={`Delete ${project.name}?`}
-                      description="This also deletes all of the project's items and service keys."
+                      description="Its items and service keys are deleted too."
                       submitLabel="Delete"
                       submitVariant="danger"
                       onSubmit={async () => {
@@ -162,10 +159,7 @@ function NewProjectDialog({ onProjectCreated }: { onProjectCreated: () => void }
           </Switch.Control>
           Encryption
         </Switch.Content>
-        <Description>
-          Encrypts the details of every item. It cannot be changed after the project is
-          created.
-        </Description>
+        <Description>Encrypts the details of every item. You cannot change this later.</Description>
       </Switch>
     </FormDialog>
   );
