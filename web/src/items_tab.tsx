@@ -160,7 +160,7 @@ export function ItemsTab({ projectId }: { projectId: string }) {
         viewingMode={viewingMode}
       />
       <ErrorAlert error={loadError} />
-      {foundItems === null && isLoading ? <Spinner className="self-center" /> : null}
+      {foundItems === null && isLoading ? <Spinner color="current" className="self-center" /> : null}
       {foundItems === null ? null : (
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">

@@ -57,7 +57,7 @@ export function ProjectsPage() {
   }
 
   if (projects === null && loading.error === null) {
-    return <Spinner className="mx-auto flex" />;
+    return <Spinner color="current" className="mx-auto flex" />;
   }
 
   return (

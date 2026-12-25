@@ -47,7 +47,7 @@ export function ServiceKeysTab({ projectId }: { projectId: string }) {
         <NewServiceKeyDialog projectId={projectId} onServiceKeyGenerated={showGeneratedKey} />
       </div>
       <ErrorAlert error={loading.error} />
-      {serviceKeys === null && loading.isPending ? <Spinner className="self-center" /> : null}
+      {serviceKeys === null && loading.isPending ? <Spinner color="current" className="self-center" /> : null}
       {serviceKeys === null ? null : (
         <ServiceKeyTable serviceKeys={serviceKeys} onServiceKeyDeleted={loadServiceKeys} />
       )}
