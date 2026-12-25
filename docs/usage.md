@@ -92,6 +92,25 @@ An item is kept forever, unless it has a `lifespan` in days:
 {"name": "page.viewed", "tags": {"user": "42"}, "lifespan": 90}
 ```
 
+To count visitors, send the `user_agent` that your server received, and a
+`visitor`. Use the account's ID, or the IP address and browser of someone who is
+not logged in:
+
+```json
+{
+  "name": "page.viewed",
+  "tags": {"path": "/pricing"},
+  "visitor": "203.0.113.7 Mozilla/5.0 (iPhone; ...) Safari/604.1",
+  "user_agent": "Mozilla/5.0 (iPhone; ...) Safari/604.1"
+}
+```
+
+Send the `user_agent` only for visits from a browser. The HTTP libraries that
+apps and scripts use, such as okhttp, count as bots.
+
+Give an item an `id`, a random UUID, if your app sends it again after a failure.
+It is then stored once.
+
 Read them with your login, on the [website](../web/README.md) or through the
 API. The second request adds up the seconds for each user:
 

@@ -42,8 +42,7 @@ def add_items(
     project: ServiceKeyProject,
     connection: DatabaseConnection,
 ) -> StoredItems:
-    items.add_items(connection, project, request.items)
-    return StoredItems(stored=len(request.items))
+    return StoredItems(stored=items.add_items(connection, project, request.items))
 
 
 # No service key can read items, so a leaked one does not show them.
@@ -65,8 +64,7 @@ def add_project_items(
     project: OwnedProject,
     connection: DatabaseConnection,
 ) -> StoredItems:
-    items.add_items(connection, project, request.items)
-    return StoredItems(stored=len(request.items))
+    return StoredItems(stored=items.add_items(connection, project, request.items))
 
 
 @router.get("/v1/projects/{project_id}/items")

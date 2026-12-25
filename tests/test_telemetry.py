@@ -234,9 +234,9 @@ def test_items_are_summarised(client):
         }
 
     items = [
-        create_recording("alice", 30, day=1),
-        create_recording("bob", 90.5, day=1),
-        create_recording("alice", 10, day=3),
+        {**create_recording("alice", 30, day=1), "visitor": "alice"},
+        {**create_recording("bob", 90.5, day=1), "visitor": "bob"},
+        {**create_recording("alice", 10, day=3), "visitor": "alice"},
         create_recording("alice", "not a number", day=3),
         create_page_view(user="7", day=2),
     ]
@@ -246,15 +246,19 @@ def test_items_are_summarised(client):
         path = f"/v1/projects/{project_id}/summary{query}"
         return client.send("GET", path, session_token).json()
 
-    summary = summarise("?name=audio.transcribed&group_by=account&sum=seconds")
+    summary = summarise("?name=audio.transcribed&group_by=account&sum=seconds&order_by=sum")
     assert summary == {
+        "visitors": 2,
         "days": [
-            {"day": "2026-12-01", "count": 2, "sum": 120.5},
-            {"day": "2026-12-03", "count": 2, "sum": 10},
+            {"start": "2026-12-01", "count": 2, "visitors": 2, "sum": 120.5},
+            {"start": "2026-12-03", "count": 2, "visitors": 1, "sum": 10},
+        ],
+        "months": [
+            {"start": "2026-12-01", "count": 4, "visitors": 2, "sum": 130.5},
         ],
         "groups": [
-            {"value": "bob", "count": 1, "sum": 90.5},
-            {"value": "alice", "count": 3, "sum": 40},
+            {"value": "bob", "count": 1, "visitors": 1, "sum": 90.5},
+            {"value": "alice", "count": 3, "visitors": 1, "sum": 40},
         ],
         "tags": [
             {"name": "account", "has_numbers": False},
@@ -264,11 +268,81 @@ def test_items_are_summarised(client):
 
     # Without a tag, items are grouped by name.
     assert summarise("")["groups"] == [
-        {"value": "audio.transcribed", "count": 4, "sum": 0},
-        {"value": "page.viewed", "count": 1, "sum": 0},
+        {"value": "audio.transcribed", "count": 4, "visitors": 2, "sum": 0},
+        {"value": "page.viewed", "count": 1, "visitors": 0, "sum": 0},
     ]
-    assert summarise("?group_by=user")["groups"][0] == {"value": None, "count": 4, "sum": 0}
-    assert summarise("?name=nothing") == {"days": [], "groups": [], "tags": []}
+    without_user = {"value": None, "count": 4, "visitors": 2, "sum": 0}
+    assert summarise("?group_by=user")["groups"][0] == without_user
+    nothing = {"visitors": 0, "days": [], "months": [], "groups": [], "tags": []}
+    assert summarise("?name=nothing") == nothing
+
+
+def test_groups_can_be_ordered_by_visitors(client):
+    session_token = client.log_in_as_new_account("jason@example.com")
+    project_id, service_key = client.create_project_with_key(session_token)
+    items = [
+        {"name": "home.viewed", "visitor": "alice"},
+        {"name": "home.viewed", "visitor": "alice"},
+        {"name": "home.viewed", "visitor": "alice"},
+        {"name": "docs.viewed", "visitor": "alice"},
+        {"name": "docs.viewed", "visitor": "bob"},
+    ]
+    client.add_items(service_key, items)
+
+    def find_group_names(query):
+        path = f"/v1/projects/{project_id}/summary{query}"
+        groups = client.send("GET", path, session_token).json()["groups"]
+        return [group["value"] for group in groups]
+
+    assert find_group_names("") == ["home.viewed", "docs.viewed"]
+    assert find_group_names("?order_by=visitors") == ["docs.viewed", "home.viewed"]
+
+
+def test_bots_and_repeated_items_are_skipped(client):
+    session_token = client.log_in_as_new_account("jason@example.com")
+    project_id, service_key = client.create_project_with_key(session_token)
+    other_project_id, other_key = client.create_project_with_key(session_token)
+    facebook_app = "Mozilla/5.0 (Linux; Android 16) Chrome/146.0 Mobile Safari/537.36 MetaIAB Facebook"
+    bot = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"
+    page_view = {
+        **create_page_view(user="42", day=1),
+        "id": "0b9f3f5e-6d0c-4a53-9d0e-3f6f0c3a7c11",
+        "user_agent": facebook_app,
+    }
+
+    def add(key, items):
+        return client.send("POST", "/v1/items", key, json={"items": items}).json()
+
+    assert add(service_key, [page_view, page_view]) == {"stored": 1}
+    assert add(service_key, [page_view, {"name": "page.viewed", "user_agent": bot}]) == {"stored": 0}
+    assert add(service_key, [{"name": "page.viewed", "user_agent": bot}]) == {"stored": 0}
+    assert client.find_items(session_token, project_id)["total"] == 1
+
+    # Another project can use the same ID.
+    assert add(other_key, [page_view]) == {"stored": 1}
+    assert client.find_items(session_token, other_project_id)["total"] == 1
+
+
+@pytest.mark.parametrize(
+    "encryption",
+    [
+        True,
+        False,
+    ],
+)
+def test_visitors_are_only_stored_as_a_hash(client, database, encryption):
+    session_token = client.log_in_as_new_account("jason@example.com")
+    item = {"name": "page.viewed", "visitor": "203.0.113.7", "user_agent": "Firefox"}
+
+    for _ in range(2):
+        _, service_key = client.create_project_with_key(session_token, encryption)
+        client.add_items(service_key, [item, item])
+
+    assert "203.0.113.7" not in str(database.execute("SELECT * FROM items").fetchall())
+
+    # The same visitor cannot be recognised in another project.
+    query = "SELECT count(DISTINCT visitor_hash) FROM items"
+    assert database.execute(query).fetchone()[0] == 2
 
 
 def test_a_missing_master_key_is_named(client, monkeypatch):

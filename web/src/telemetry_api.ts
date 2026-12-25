@@ -53,20 +53,28 @@ export type FoundItems = {
   total: number;
 };
 
-export type SummaryDay = {
-  day: string;
+export type ViewingMode = "views" | "visitors";
+
+export type Counts = {
   count: number;
+  visitors: number;
   sum: number;
 };
 
+export type Period = Counts & {
+  start: string;
+};
+
+export type Group = Counts & {
+  // Null for the items without the tag.
+  value: string | null;
+};
+
 export type Summary = {
-  days: SummaryDay[];
-  groups: {
-    // Null for the items without the tag.
-    value: string | null;
-    count: number;
-    sum: number;
-  }[];
+  visitors: number;
+  days: Period[];
+  months: Period[];
+  groups: Group[];
   tags: {
     name: string;
     has_numbers: boolean;
@@ -168,14 +176,15 @@ export async function findItems(
 }
 
 /**
- * Counts the matching items for each day and group, and adds up the numbers of
- * sumTag. Groups are the values of the groupBy tag, or the item names without one.
+ * Counts the matching items and their visitors, and adds up the numbers of sumTag.
+ * Groups are the values of the groupBy tag, or the item names without one.
  */
 export async function summariseItems(
   projectId: string,
   filters: ItemFilters,
   groupBy: string | null,
   sumTag: string | null,
+  viewingMode: ViewingMode,
 ): Promise<Summary> {
   const parameters = buildFilterParameters(filters);
 
@@ -183,8 +192,11 @@ export async function summariseItems(
     parameters.append("group_by", groupBy);
   }
 
-  if (sumTag !== null) {
+  if (viewingMode === "visitors") {
+    parameters.append("order_by", "visitors");
+  } else if (sumTag !== null) {
     parameters.append("sum", sumTag);
+    parameters.append("order_by", "sum");
   }
 
   return apiRequest<Summary>("GET", `/v1/projects/${projectId}/summary?${parameters}`);

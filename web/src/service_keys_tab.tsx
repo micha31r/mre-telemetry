@@ -69,7 +69,9 @@ function ServiceKeyTable({ serviceKeys, onServiceKeyDeleted }: ServiceKeyTablePr
           <Table.Header>
             <Table.Column isRowHeader>Name</Table.Column>
             <Table.Column>What it can do</Table.Column>
-            <Table.Column className="text-end">Actions</Table.Column>
+            <Table.Column>
+              <span className="sr-only">Actions</span>
+            </Table.Column>
           </Table.Header>
           <Table.Body
             renderEmptyState={() => (

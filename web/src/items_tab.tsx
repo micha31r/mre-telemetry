@@ -12,18 +12,27 @@ import {
   Table,
   TextArea,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
   toast,
 } from "@heroui/react";
-import { ErrorAlert, FormDialog, readField } from "@mre/auth-web";
+import { ErrorAlert, FormDialog, readField, useDebugMode } from "@mre/auth-web";
 import { useEffect, useState } from "react";
 
 import { SummaryCards } from "./summary_cards";
 import { addItem, deleteItems, findItems, hasAnyFilter } from "./telemetry_api";
-import type { FoundItems, Item, ItemFilters, NewItem, Tags } from "./telemetry_api";
+import type {
+  FoundItems,
+  Item,
+  ItemFilters,
+  NewItem,
+  Tags,
+  ViewingMode,
+} from "./telemetry_api";
 
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 10;
 
 const LONGEST_LIFESPAN_DAYS = 36500;
 
@@ -57,6 +66,8 @@ function startSearch(enteredFilters: ItemFilters): ItemSearch {
 }
 
 export function ItemsTab({ projectId }: { projectId: string }) {
+  const isDebugMode = useDebugMode();
+  const [viewingMode, setViewingMode] = useState<ViewingMode>("views");
   const [search, setSearch] = useState(() => startSearch(NO_FILTERS));
   const [foundItems, setFoundItems] = useState<FoundItems | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -128,8 +139,26 @@ export function ItemsTab({ projectId }: { projectId: string }) {
             Clear
           </Button>
         ) : null}
+        <ToggleButtonGroup
+          disallowEmptySelection
+          aria-label="Viewing mode"
+          className="ms-auto"
+          selectionMode="single"
+          selectedKeys={[viewingMode]}
+          onSelectionChange={([mode]) => setViewingMode(mode as ViewingMode)}
+        >
+          <ToggleButton id="views">Views</ToggleButton>
+          <ToggleButton id="visitors">
+            <ToggleButtonGroup.Separator />
+            Visitors
+          </ToggleButton>
+        </ToggleButtonGroup>
       </div>
-      <SummaryCards projectId={projectId} filters={search.queryFilters} />
+      <SummaryCards
+        projectId={projectId}
+        filters={search.queryFilters}
+        viewingMode={viewingMode}
+      />
       <ErrorAlert error={loadError} />
       {foundItems === null && isLoading ? <Spinner className="self-center" /> : null}
       {foundItems === null ? null : (
@@ -145,23 +174,22 @@ export function ItemsTab({ projectId }: { projectId: string }) {
                   trigger={
                     <Button
                       size="sm"
-                      variant="tertiary"
+                      variant="danger-soft"
                       isDisabled={isLoading || foundItems.total === 0}
                     >
                       Delete matching
                     </Button>
                   }
                   title="Delete the matching items?"
-                  description={
-                    `This deletes ${describeItemCount(foundItems.total)} ` +
-                    "that match the filters shown."
-                  }
+                  description={`This deletes ${describeItemCount(foundItems.total)}.`}
                   submitLabel="Delete"
                   submitVariant="danger"
                   onSubmit={deleteMatchingItems}
                 />
               ) : null}
-              <AddItemDialog projectId={projectId} onItemAdded={showFirstPage} />
+              {isDebugMode ? (
+                <AddItemDialog projectId={projectId} onItemAdded={showFirstPage} />
+              ) : null}
             </div>
           </div>
           <ItemTable
@@ -289,7 +317,9 @@ function FilterDialog({ filters, onFilter }: FilterDialogProps) {
       >
         <Label>Tags</Label>
         <TextArea placeholder="user:42" />
-        <Description>One key:value per line. Items must match all of them.</Description>
+        <Description className="text-pretty">
+          One key:value per line. Items must match all of them.
+        </Description>
         <FieldError />
       </TextField>
       <TextField
@@ -332,11 +362,8 @@ function ItemTable({ foundItems, page, isLoading, emptyText, onShowPage }: ItemT
       <Table.ScrollContainer>
         <Table.Content aria-label="Items">
           <Table.Header>
-            <Table.Column>Time</Table.Column>
-            <Table.Column isRowHeader>Name</Table.Column>
-            <Table.Column>Tags</Table.Column>
-            <Table.Column>Details</Table.Column>
-            <Table.Column>Lifespan</Table.Column>
+            <Table.Column isRowHeader>Item</Table.Column>
+            <Table.Column className="text-end">Time</Table.Column>
           </Table.Header>
           <Table.Body
             renderEmptyState={() => (
@@ -376,16 +403,12 @@ function ItemTable({ foundItems, page, isLoading, emptyText, onShowPage }: ItemT
   );
 }
 
-function formatLifespan(lifespanDays: number | null): string {
-  if (lifespanDays === null) {
-    return "Forever";
-  }
-
+function describeLifespan(lifespanDays: number): string {
   if (lifespanDays === 1) {
-    return "1 day";
+    return "Kept for 1 day";
   }
 
-  return `${lifespanDays} days`;
+  return `Kept for ${lifespanDays} days`;
 }
 
 function formatTime(isoDateTime: string): string {
@@ -400,21 +423,23 @@ function ItemRow({ rowId, item }: { rowId: string; item: Item }) {
 
   return (
     <Table.Row id={rowId}>
-      <Table.Cell className="whitespace-nowrap tabular-nums">
-        {formatTime(item.timestamp)}
-      </Table.Cell>
-      <Table.Cell className="font-medium">{item.name}</Table.Cell>
-      <Table.Cell>
-        <div className="flex flex-wrap gap-1">
+      <Table.Cell className="wrap-anywhere">
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="me-1 font-medium">{item.name}</span>
           {tagEntries.map(([tagName, tagValue]) => (
             <Chip key={tagName} size="sm">
               {tagName}: {tagValue}
             </Chip>
           ))}
         </div>
+        {item.details === null ? null : <p className="mt-1 text-muted">{item.details}</p>}
       </Table.Cell>
-      <Table.Cell>{item.details}</Table.Cell>
-      <Table.Cell>{formatLifespan(item.lifespan)}</Table.Cell>
+      <Table.Cell className="text-end align-top whitespace-nowrap tabular-nums">
+        {formatTime(item.timestamp)}
+        {item.lifespan === null ? null : (
+          <p className="text-xs text-muted">{describeLifespan(item.lifespan)}</p>
+        )}
+      </Table.Cell>
     </Table.Row>
   );
 }

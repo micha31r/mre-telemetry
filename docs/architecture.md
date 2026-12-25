@@ -58,6 +58,32 @@ developer logs out.
 The app's server sends the items, which keeps the service key away from the
 people who use the app.
 
+## Views and visitors
+
+A view is one item. A visitor is counted once, however many items they caused.
+
+```text
+ Items from an app
+    |
+    | leave out the user agents of known bots
+    | leave out the IDs that the project already has
+    v
+ Views           every item that is left
+    |
+    | count each visitor once
+    v
+ Visitors
+```
+
+The app says who the `visitor` is. Telemetry stores a hash of it that differs in
+every project, and never stores the `user_agent`. An encrypted project makes the
+hash with its workspace key. Without encryption, someone with a leaked database
+can try out IP addresses until one matches.
+
+Known bots come from the
+[crawler-user-agents](https://github.com/monperrus/crawler-user-agents) list. A
+bot that claims to be an ordinary browser is counted as a visitor.
+
 ## Encryption
 
 A project encrypts `details` unless this is turned off when it is created. The
@@ -96,6 +122,6 @@ only kind its scheduler sends.
 | Password                | Everything in that account                         |
 | Session token           | The same, until the session ends                   |
 | Master key              | Nothing by itself                                  |
-| Database                | Everything except encrypted `details`              |
+| Database                | Everything but the encrypted details and visitors  |
 | Database and master key | Everything                                         |
 | Running server          | Everything                                         |

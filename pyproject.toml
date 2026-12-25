@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Collects page views, clicks, logs and measurements from any app."
 requires-python = ">=3.12"
 dependencies = [
+    "crawler-user-agents>=1.103",
     "fastapi>=0.121",
     "mre-auth",
     "mre-encryption",

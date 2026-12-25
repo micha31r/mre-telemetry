@@ -1,9 +1,9 @@
-import { Card, ListBox, Select, Table, Tooltip } from "@heroui/react";
+import { Card, EmptyState, ListBox, Select, Table, Tooltip } from "@heroui/react";
 import { ErrorAlert } from "@mre/auth-web";
 import { useEffect, useState } from "react";
 
 import { summariseItems } from "./telemetry_api";
-import type { ItemFilters, Summary, SummaryDay } from "./telemetry_api";
+import type { Counts, ItemFilters, Summary, ViewingMode } from "./telemetry_api";
 
 
 // With more days than this, each bar of the chart is a month.
@@ -18,14 +18,55 @@ const MOST_GROUPS = 100;
 type ShownSummary = Summary & {
   groupBy: string | null;
   sumTag: string | null;
+  viewingMode: ViewingMode;
 };
+
+/**
+ * What the cards show: the views, the visitors, or the sum of a tag.
+ */
+type Measure = {
+  unit: string;
+  title: string;
+  total: number;
+  read: (counts: Counts) => number;
+};
+
+function chooseMeasure(summary: ShownSummary): Measure {
+  const { days, sumTag, viewingMode, visitors } = summary;
+
+  if (viewingMode === "visitors") {
+    return {
+      unit: "visitors",
+      title: "Visitors",
+      total: visitors,
+      read: (counts) => counts.visitors,
+    };
+  }
+
+  if (sumTag !== null) {
+    return {
+      unit: sumTag,
+      title: sumTag,
+      total: days.reduce((total, day) => total + day.sum, 0),
+      read: (counts) => counts.sum,
+    };
+  }
+
+  return {
+    unit: "views",
+    title: "Views",
+    total: days.reduce((total, day) => total + day.count, 0),
+    read: (counts) => counts.count,
+  };
+}
 
 type SummaryCardsProps = {
   projectId: string;
   filters: ItemFilters;
+  viewingMode: ViewingMode;
 };
 
-export function SummaryCards({ projectId, filters }: SummaryCardsProps) {
+export function SummaryCards({ projectId, filters, viewingMode }: SummaryCardsProps) {
   const [groupBy, setGroupBy] = useState<string | null>(null);
   const [sumTag, setSumTag] = useState<string | null>(null);
   const [summary, setSummary] = useState<ShownSummary | null>(null);
@@ -39,10 +80,16 @@ export function SummaryCards({ projectId, filters }: SummaryCardsProps) {
       setLoadError(null);
 
       try {
-        const loadedSummary = await summariseItems(projectId, filters, groupBy, sumTag);
+        const loadedSummary = await summariseItems(
+          projectId,
+          filters,
+          groupBy,
+          sumTag,
+          viewingMode,
+        );
 
         if (isLatestRequest) {
-          setSummary({ ...loadedSummary, groupBy, sumTag });
+          setSummary({ ...loadedSummary, groupBy, sumTag, viewingMode });
         }
       } catch (error) {
         if (isLatestRequest) {
@@ -56,33 +103,48 @@ export function SummaryCards({ projectId, filters }: SummaryCardsProps) {
     return () => {
       isLatestRequest = false;
     };
-  }, [projectId, filters, groupBy, sumTag]);
+  }, [projectId, filters, groupBy, sumTag, viewingMode]);
 
   if (summary === null || summary.days.length === 0) {
     return <ErrorAlert error={loadError} />;
   }
 
   const numberTags = summary.tags.filter((tag) => tag.has_numbers);
+  const measure = chooseMeasure(summary);
+
+  if (summary.viewingMode === "visitors" && summary.visitors === 0) {
+    return (
+      <div className="flex flex-col gap-4">
+        <ErrorAlert error={loadError} />
+        <Card>
+          <EmptyState className="py-10 text-center">These items have no visitors.</EmptyState>
+        </Card>
+      </div>
+    );
+  }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      <div className="empty:hidden lg:col-span-3">
-        <ErrorAlert error={loadError} />
-      </div>
-      <Card className="lg:col-span-2">
+    <div className="flex flex-col gap-4">
+      <ErrorAlert error={loadError} />
+      <Card>
         <Card.Header className="flex-row flex-wrap items-start justify-between gap-4">
-          <SummaryTotal summary={summary} />
-          <TagSelect
-            label="Add up"
-            noTagLabel="Number of items"
-            tagPrefix="Total "
-            tagNames={numberTags.map((tag) => tag.name)}
-            selectedTag={sumTag}
-            onSelect={setSumTag}
-          />
+          <div>
+            <p className="text-sm text-muted">{measure.title}</p>
+            <p className="text-2xl font-semibold">{formatNumber(measure.total)}</p>
+          </div>
+          {viewingMode === "visitors" ? null : (
+            <TagSelect
+              label="Add up"
+              noTagLabel="Number of views"
+              tagPrefix="Total "
+              tagNames={numberTags.map((tag) => tag.name)}
+              selectedTag={sumTag}
+              onSelect={setSumTag}
+            />
+          )}
         </Card.Header>
-        <Card.Content className="justify-end">
-          <DayChart days={summary.days} sumTag={summary.sumTag} />
+        <Card.Content>
+          <PeriodChart summary={summary} measure={measure} />
         </Card.Content>
       </Card>
       <Card>
@@ -98,7 +160,7 @@ export function SummaryCards({ projectId, filters }: SummaryCardsProps) {
           />
         </Card.Header>
         <Card.Content>
-          <GroupTable summary={summary} />
+          <GroupTable summary={summary} measure={measure} />
         </Card.Content>
       </Card>
     </div>
@@ -169,23 +231,13 @@ function formatNumber(value: number): string {
   return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 }
 
-function SummaryTotal({ summary }: { summary: ShownSummary }) {
-  const { days, sumTag } = summary;
-  const itemCount = days.reduce((total, day) => total + day.count, 0);
-  const sum = days.reduce((total, day) => total + day.sum, 0);
+type SummaryProps = {
+  summary: ShownSummary;
+  measure: Measure;
+};
 
-  return (
-    <div>
-      <p className="text-sm text-muted">
-        {sumTag === null ? "Items" : `${sumTag}, from ${formatNumber(itemCount)} items`}
-      </p>
-      <p className="text-2xl font-semibold">{formatNumber(sumTag === null ? itemCount : sum)}</p>
-    </div>
-  );
-}
-
-function GroupTable({ summary }: { summary: ShownSummary }) {
-  const { groups, groupBy, sumTag } = summary;
+function GroupTable({ summary, measure }: SummaryProps) {
+  const { groups, groupBy } = summary;
 
   return (
     <>
@@ -194,23 +246,17 @@ function GroupTable({ summary }: { summary: ShownSummary }) {
           <Table.Content aria-label="Groups">
             <Table.Header>
               <Table.Column isRowHeader>{groupBy ?? "Item name"}</Table.Column>
-              <Table.Column className="text-end">Items</Table.Column>
-              {sumTag === null ? null : (
-                <Table.Column className="text-end">{sumTag}</Table.Column>
-              )}
+              <Table.Column className="text-end">{measure.title}</Table.Column>
             </Table.Header>
             <Table.Body>
               {groups.map((group, index) => (
                 <Table.Row key={index} id={index}>
-                  <Table.Cell>{group.value ?? "Without this tag"}</Table.Cell>
-                  <Table.Cell className="text-end tabular-nums">
-                    {formatNumber(group.count)}
+                  <Table.Cell className="wrap-anywhere">
+                    {group.value ?? "Without this tag"}
                   </Table.Cell>
-                  {sumTag === null ? null : (
-                    <Table.Cell className="text-end tabular-nums">
-                      {formatNumber(group.sum)}
-                    </Table.Cell>
-                  )}
+                  <Table.Cell className="text-end tabular-nums">
+                    {formatNumber(measure.read(group))}
+                  </Table.Cell>
                 </Table.Row>
               ))}
             </Table.Body>
@@ -233,26 +279,34 @@ type Bar = {
  * Returns one bar for each day or month from the first item to the last, with 0
  * for those without items.
  */
-function buildBars(days: SummaryDay[], sumTag: string | null): Bar[] {
-  const firstTime = Date.parse(days[0].day);
-  const lastTime = Date.parse(days[days.length - 1].day);
-  const isByMonth = (lastTime - firstTime) / DAY_MILLISECONDS >= MOST_DAY_BARS;
-  const values = new Map(days.map((day) => [day.day, sumTag === null ? day.count : day.sum]));
-  const bars = new Map<string, number>();
+function buildBars({ summary, measure }: SummaryProps): Bar[] {
+  const { days, months } = summary;
+  const dayCount =
+    (Date.parse(days[days.length - 1].start) - Date.parse(days[0].start)) / DAY_MILLISECONDS;
+  const isByMonth = dayCount >= MOST_DAY_BARS;
+  const periods = isByMonth ? months : days;
+  const values = new Map(periods.map((period) => [period.start, measure.read(period)]));
+  const lastDate = new Date(periods[periods.length - 1].start);
+  const date = new Date(periods[0].start);
+  const bars: Bar[] = [];
 
-  for (let time = firstTime; time <= lastTime; time += DAY_MILLISECONDS) {
-    const date = new Date(time);
+  while (date <= lastDate) {
     const label = date.toLocaleDateString(undefined, {
       timeZone: "UTC",
       day: isByMonth ? undefined : "numeric",
       month: "short",
       year: "numeric",
     });
-    const value = values.get(date.toISOString().slice(0, 10)) ?? 0;
-    bars.set(label, (bars.get(label) ?? 0) + value);
+    bars.push({ label, value: values.get(date.toISOString().slice(0, 10)) ?? 0 });
+
+    if (isByMonth) {
+      date.setUTCMonth(date.getUTCMonth() + 1);
+    } else {
+      date.setUTCDate(date.getUTCDate() + 1);
+    }
   }
 
-  return Array.from(bars, ([label, value]) => ({ label, value }));
+  return bars;
 }
 
 function describeBars(bars: Bar[]): string {
@@ -276,10 +330,10 @@ function findAxisTop(highest: number): number {
   return step * power;
 }
 
-function DayChart({ days, sumTag }: { days: SummaryDay[]; sumTag: string | null }) {
-  const bars = buildBars(days, sumTag);
+function PeriodChart({ summary, measure }: SummaryProps) {
+  const { unit } = measure;
+  const bars = buildBars({ summary, measure });
   const axisTop = findAxisTop(Math.max(...bars.map((bar) => bar.value)));
-  const unit = sumTag ?? "items";
 
   return (
     <figure
@@ -291,7 +345,7 @@ function DayChart({ days, sumTag }: { days: SummaryDay[]; sumTag: string | null 
         <span>{formatNumber(axisTop / 2)}</span>
         <span>0</span>
       </div>
-      <div className="relative flex h-44 items-end gap-0.5 border-y border-separator">
+      <div className="relative flex h-44 items-end justify-around gap-0.5 border-y border-separator">
         <div className="absolute inset-x-0 top-1/2 border-t border-separator" />
         {bars.map((bar) => (
           <Tooltip key={bar.label} delay={0} closeDelay={0}>
@@ -300,7 +354,7 @@ function DayChart({ days, sumTag }: { days: SummaryDay[]; sumTag: string | null 
               aria-label={`${bar.label}: ${formatNumber(bar.value)} ${unit}`}
             >
               <div
-                className="w-full rounded-t bg-accent/70 group-hover:bg-accent"
+                className="w-full rounded-t bg-accent/80 group-hover:bg-accent"
                 style={{ height: `${(Math.max(bar.value, 0) / axisTop) * 100}%` }}
               />
             </Tooltip.Trigger>

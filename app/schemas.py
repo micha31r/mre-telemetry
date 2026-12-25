@@ -1,5 +1,5 @@
 from datetime import date, datetime, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from mre_auth.schemas import Name, Text
@@ -74,8 +74,20 @@ class Item(BaseModel):
     lifespan: int | None = Field(default=None, strict=True, ge=1, le=LONGEST_LIFESPAN_DAYS)
 
 
+class NewItem(Item):
+    # An item whose ID the project already has is skipped, so an app can send a
+    # request again without counting anything twice.
+    id: UUID | None = None
+
+    # Who the item came from, such as an account's ID. Only its hash is stored.
+    visitor: Name | None = None
+
+    # The visitor's browser. An item from a known bot is skipped.
+    user_agent: Text | None = None
+
+
 class AddItemsRequest(BaseModel):
-    items: list[Item] = Field(max_length=1000)
+    items: list[NewItem] = Field(max_length=1000)
 
 
 class StoredItems(BaseModel):
@@ -109,18 +121,23 @@ class SummaryRequest(ItemFilters):
     # The tag whose numbers are added up.
     sum: Name | None = None
 
+    # Decides which groups are shown, because there is a limit.
+    order_by: Literal["count", "visitors", "sum"] = "count"
 
-class Day(BaseModel):
-    day: date
+
+class Counts(BaseModel):
     count: int
+    visitors: int
     sum: float
 
 
-class Group(BaseModel):
+class Period(Counts):
+    start: date
+
+
+class Group(Counts):
     # None for the items without the tag.
     value: str | None
-    count: int
-    sum: float
 
 
 class TagName(BaseModel):
@@ -129,7 +146,10 @@ class TagName(BaseModel):
 
 
 class Summary(BaseModel):
-    days: list[Day]
+    # Fewer than the visitors of all days together, when some came back.
+    visitors: int
+    days: list[Period]
+    months: list[Period]
     groups: list[Group]
     tags: list[TagName]
 

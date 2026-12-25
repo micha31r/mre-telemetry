@@ -1,4 +1,4 @@
-import { Plus, TrashBin } from "@gravity-ui/icons";
+import { ChevronRight, Plus, TrashBin } from "@gravity-ui/icons";
 import {
   Button,
   Chip,
@@ -12,18 +12,24 @@ import {
   Table,
   TextField,
 } from "@heroui/react";
-import { ErrorAlert, FormDialog, PageHeader, readField, useAction } from "@mre/auth-web";
+import {
+  ErrorAlert,
+  FormDialog,
+  PageHeader,
+  openPageHash,
+  readField,
+  useAction,
+  usePageHash,
+} from "@mre/auth-web";
 import { useEffect, useState } from "react";
 
+import { ProjectPage } from "./project_page";
 import { createProject, deleteProject, listProjects } from "./telemetry_api";
 import type { Project } from "./telemetry_api";
 
 
-type ProjectsPageProps = {
-  onOpenProject: (project: Project) => void;
-};
-
-export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
+export function ProjectsPage() {
+  const [, openId] = usePageHash().split("/");
   const [projects, setProjects] = useState<Project[] | null>(null);
   const loading = useAction();
 
@@ -38,19 +44,30 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
     loadProjects();
   }, []);
 
+  const openProject = projects?.find((project) => project.id === openId);
+
+  if (openProject !== undefined) {
+    return (
+      <ProjectPage
+        key={openProject.id}
+        project={openProject}
+        onBackToProjects={() => openPageHash("projects")}
+      />
+    );
+  }
+
+  if (projects === null && loading.error === null) {
+    return <Spinner className="mx-auto flex" />;
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Projects">
         <NewProjectDialog onProjectCreated={loadProjects} />
       </PageHeader>
       <ErrorAlert error={loading.error} />
-      {projects === null && loading.isPending ? <Spinner className="self-center" /> : null}
       {projects === null ? null : (
-        <ProjectTable
-          projects={projects}
-          onOpenProject={onOpenProject}
-          onProjectDeleted={loadProjects}
-        />
+        <ProjectTable projects={projects} onProjectDeleted={loadProjects} />
       )}
     </div>
   );
@@ -58,11 +75,10 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
 
 type ProjectTableProps = {
   projects: Project[];
-  onOpenProject: (project: Project) => void;
   onProjectDeleted: () => void;
 };
 
-function ProjectTable({ projects, onOpenProject, onProjectDeleted }: ProjectTableProps) {
+function ProjectTable({ projects, onProjectDeleted }: ProjectTableProps) {
   return (
     <Table>
       <Table.ScrollContainer>
@@ -70,7 +86,9 @@ function ProjectTable({ projects, onOpenProject, onProjectDeleted }: ProjectTabl
           <Table.Header>
             <Table.Column isRowHeader>Name</Table.Column>
             <Table.Column>Encryption</Table.Column>
-            <Table.Column className="text-end">Actions</Table.Column>
+            <Table.Column>
+              <span className="sr-only">Actions</span>
+            </Table.Column>
           </Table.Header>
           <Table.Body
             renderEmptyState={() => (
@@ -78,16 +96,18 @@ function ProjectTable({ projects, onOpenProject, onProjectDeleted }: ProjectTabl
             )}
           >
             {projects.map((project) => (
-              <Table.Row key={project.id} id={project.id}>
+              <Table.Row
+                key={project.id}
+                className="cursor-(--cursor-interactive)"
+                href={`#projects/${project.id}`}
+                id={project.id}
+              >
                 <Table.Cell className="font-medium">{project.name}</Table.Cell>
                 <Table.Cell>
                   <EncryptionChip isEncrypted={project.encryption} />
                 </Table.Cell>
                 <Table.Cell>
-                  <div className="flex justify-end gap-2">
-                    <Button size="sm" variant="tertiary" onPress={() => onOpenProject(project)}>
-                      Open
-                    </Button>
+                  <div className="flex items-center justify-end gap-2">
                     <FormDialog
                       trigger={
                         <Button
@@ -108,6 +128,7 @@ function ProjectTable({ projects, onOpenProject, onProjectDeleted }: ProjectTabl
                         onProjectDeleted();
                       }}
                     />
+                    <ChevronRight className="text-muted" />
                   </div>
                 </Table.Cell>
               </Table.Row>
@@ -124,7 +145,7 @@ export function EncryptionChip({ isEncrypted }: { isEncrypted: boolean }) {
     return <Chip color="success">Encrypted</Chip>;
   }
 
-  return <Chip>Not encrypted</Chip>;
+  return <Chip className="whitespace-nowrap">Not encrypted</Chip>;
 }
 
 function NewProjectDialog({ onProjectCreated }: { onProjectCreated: () => void }) {
@@ -159,7 +180,9 @@ function NewProjectDialog({ onProjectCreated }: { onProjectCreated: () => void }
           </Switch.Control>
           Encryption
         </Switch.Content>
-        <Description>Encrypts the details of every item. You cannot change this later.</Description>
+        <Description className="text-pretty">
+          Encrypts the details of every item. You cannot change this later.
+        </Description>
       </Switch>
     </FormDialog>
   );

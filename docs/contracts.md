@@ -73,16 +73,23 @@ counts every match, not only the items on the page.
 
 ## Item
 
-| Field       | Type            | Rule                                     |
-| ----------- | --------------- | ---------------------------------------- |
-| `name`      | text            | Required                                 |
-| `timestamp` | date and time   | With a time zone, or now if left out     |
-| `tags`      | text or numbers | By name, such as `{"user": "42"}`        |
-| `details`   | text            | Encrypted if the project uses encryption |
-| `lifespan`  | whole days      | 1 to 36,500, or kept forever if left out |
+| Field        | Type            | Rule                                     |
+| ------------ | --------------- | ---------------------------------------- |
+| `name`       | text            | Required                                 |
+| `timestamp`  | date and time   | With a time zone, or now if left out     |
+| `tags`       | text or numbers | By name, such as `{"user": "42"}`        |
+| `details`    | text            | Encrypted if the project uses encryption |
+| `lifespan`   | whole days      | 1 to 36,500, or kept forever if left out |
+| `id`         | UUID            | Only for adding, random if left out      |
+| `visitor`    | text            | Only for adding, who the item came from  |
+| `user_agent` | text            | Only for adding, the visitor's browser   |
 
 A lifespan is counted from the timestamp, which is between the years 1900 and
-3000. One request adds up to 1,000 items. All of them are saved, or none.
+3000. One request adds up to 1,000 items. If one of them breaks a rule, none is
+saved.
+
+An item is skipped if its `user_agent` belongs to a known bot, or if the project
+already has an item with its `id`. `stored` counts the others.
 
 ## Filters
 
@@ -109,21 +116,25 @@ Items are newest first.
 
 ## Summary
 
-A summary covers every item that matches the filters. Two more fields choose
+A summary covers every item that matches the filters. Three more fields choose
 what it shows:
 
 | Field      | Rule                                               |
 | ---------- | -------------------------------------------------- |
 | `group_by` | A tag, or the items are grouped by name            |
 | `sum`      | A tag whose numbers are added up, or sums are zero |
+| `order_by` | `count`, the default, `visitors` or `sum`          |
 
-| Returns  | What it holds                                                |
-| -------- | ------------------------------------------------------------ |
-| `days`   | `day` in UTC, `count` and `sum`, for each day with items     |
-| `groups` | `value`, `count` and `sum`, for the 100 groups with the most |
-| `tags`   | Each tag's `name`, and whether it `has_numbers`              |
+| Returns    | What it holds                                              |
+| ---------- | ---------------------------------------------------------- |
+| `visitors` | How many different visitors there are                      |
+| `days`     | The counts of each day with items, from its `start` in UTC |
+| `months`   | The same for each month                                    |
+| `groups`   | The counts of the first 100 groups, with their `value`     |
+| `tags`     | Each tag's `name`, and whether it `has_numbers`            |
 
-A `value` is null for the items without the tag.
+The counts are `count` for the items, `visitors` and `sum`. A `value` is null
+for the items without the tag.
 
 ## Errors
 
