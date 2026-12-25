@@ -2,8 +2,8 @@
 
 A website for the person who runs a telemetry instance. They log in with their
 account, then manage their projects, each project's service keys and the items
-their apps sent. Logging in and the account settings come from the
-[auth screens](../../auth/web/README.md).
+their apps sent, with a summary for each day and tag. Logging in and the account
+settings come from the [auth screens](../../auth/web/README.md).
 
 ## Running it locally
 
@@ -26,9 +26,10 @@ Create a Vercel project with these settings:
 | Root directory                           | `telemetry/web`             |
 | Framework                                | Vite                        |
 | Include files outside the root directory | On, the build uses auth/web |
+| `BACKEND_URL` environment variable       | The telemetry service       |
 
-`vercel.json` forwards `/v1` to the telemetry backend and sends every other
-path to `index.html`.
+`BACKEND_URL` is an address such as `https://telemetry-api.example.com`.
+`vercel.ts` forwards `/v1` to it and sends every other path to `index.html`.
 
 ## Passkeys
 
