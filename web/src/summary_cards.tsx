@@ -1,4 +1,4 @@
-import { Card, Label, ListBox, Select, Spinner, Table, Tooltip } from "@heroui/react";
+import { Card, ListBox, Select, Table, Tooltip } from "@heroui/react";
 import { ErrorAlert } from "@mre/auth-web";
 import { useEffect, useState } from "react";
 
@@ -20,12 +20,12 @@ type ShownSummary = Summary & {
   sumTag: string | null;
 };
 
-type SummaryCardProps = {
+type SummaryCardsProps = {
   projectId: string;
   filters: ItemFilters;
 };
 
-export function SummaryCard({ projectId, filters }: SummaryCardProps) {
+export function SummaryCards({ projectId, filters }: SummaryCardsProps) {
   const [groupBy, setGroupBy] = useState<string | null>(null);
   const [sumTag, setSumTag] = useState<string | null>(null);
   const [summary, setSummary] = useState<ShownSummary | null>(null);
@@ -46,7 +46,6 @@ export function SummaryCard({ projectId, filters }: SummaryCardProps) {
         }
       } catch (error) {
         if (isLatestRequest) {
-          setSummary(null);
           setLoadError(error);
         }
       }
@@ -59,49 +58,72 @@ export function SummaryCard({ projectId, filters }: SummaryCardProps) {
     };
   }, [projectId, filters, groupBy, sumTag]);
 
-  const tags = summary?.tags ?? [];
-  const numberTags = tags.filter((tag) => tag.has_numbers);
+  if (summary === null || summary.days.length === 0) {
+    return <ErrorAlert error={loadError} />;
+  }
+
+  const numberTags = summary.tags.filter((tag) => tag.has_numbers);
 
   return (
-    <Card>
-      <Card.Header>
-        <Card.Title>Summary</Card.Title>
-        <Card.Description>Every item that matches the filters. Days are in UTC.</Card.Description>
-      </Card.Header>
-      <Card.Content className="flex flex-col gap-4">
-        <div className="flex flex-wrap gap-4">
-          <TagSelect
-            label="Group by"
-            noTagLabel="Item name"
-            tagNames={tags.map((tag) => tag.name)}
-            selectedTag={groupBy}
-            onSelect={setGroupBy}
-          />
+    <div className="grid gap-4 lg:grid-cols-3">
+      <div className="empty:hidden lg:col-span-3">
+        <ErrorAlert error={loadError} />
+      </div>
+      <Card className="lg:col-span-2">
+        <Card.Header className="flex-row flex-wrap items-start justify-between gap-4">
+          <SummaryTotal summary={summary} />
           <TagSelect
             label="Add up"
-            noTagLabel="Nothing, count the items"
+            noTagLabel="Number of items"
+            tagPrefix="Total "
             tagNames={numberTags.map((tag) => tag.name)}
             selectedTag={sumTag}
             onSelect={setSumTag}
           />
-        </div>
-        <ErrorAlert error={loadError} />
-        {summary === null && loadError === null ? <Spinner /> : null}
-        {summary === null ? null : <SummaryNumbers summary={summary} />}
-      </Card.Content>
-    </Card>
+        </Card.Header>
+        <Card.Content className="justify-end">
+          <DayChart days={summary.days} sumTag={summary.sumTag} />
+        </Card.Content>
+      </Card>
+      <Card>
+        <Card.Header className="flex-row items-center justify-between gap-4">
+          <Card.Title>Groups</Card.Title>
+          <TagSelect
+            label="Group by"
+            noTagLabel="By item name"
+            tagPrefix="By "
+            tagNames={summary.tags.map((tag) => tag.name)}
+            selectedTag={groupBy}
+            onSelect={setGroupBy}
+          />
+        </Card.Header>
+        <Card.Content>
+          <GroupTable summary={summary} />
+        </Card.Content>
+      </Card>
+    </div>
   );
 }
 
 type TagSelectProps = {
   label: string;
   noTagLabel: string;
+
+  // Goes before the name of each tag.
+  tagPrefix: string;
   tagNames: string[];
   selectedTag: string | null;
   onSelect: (tagName: string | null) => void;
 };
 
-function TagSelect({ label, noTagLabel, tagNames, selectedTag, onSelect }: TagSelectProps) {
+function TagSelect({
+  label,
+  noTagLabel,
+  tagPrefix,
+  tagNames,
+  selectedTag,
+  onSelect,
+}: TagSelectProps) {
   // Keeps the choice when the newest search has no item with the tag.
   const shownTagNames = [...tagNames];
 
@@ -112,11 +134,12 @@ function TagSelect({ label, noTagLabel, tagNames, selectedTag, onSelect }: TagSe
   // A tag can have any name, so the prefix keeps it apart from "none".
   return (
     <Select
-      className="w-60"
+      aria-label={label}
+      className="min-w-44"
+      variant="secondary"
       value={selectedTag === null ? "none" : `tag:${selectedTag}`}
       onChange={(key) => onSelect(key === "none" ? null : String(key).slice("tag:".length))}
     >
-      <Label>{label}</Label>
       <Select.Trigger>
         <Select.Value />
         <Select.Indicator />
@@ -127,7 +150,12 @@ function TagSelect({ label, noTagLabel, tagNames, selectedTag, onSelect }: TagSe
             {noTagLabel}
           </ListBox.Item>
           {shownTagNames.map((tagName) => (
-            <ListBox.Item key={tagName} id={`tag:${tagName}`} textValue={tagName}>
+            <ListBox.Item
+              key={tagName}
+              id={`tag:${tagName}`}
+              textValue={`${tagPrefix}${tagName}`}
+            >
+              {tagPrefix}
               {tagName}
             </ListBox.Item>
           ))}
@@ -141,40 +169,47 @@ function formatNumber(value: number): string {
   return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 }
 
-function SummaryNumbers({ summary }: { summary: ShownSummary }) {
-  const { days, groups, groupBy, sumTag } = summary;
-
-  if (days.length === 0) {
-    return <p>No items match.</p>;
-  }
-
+function SummaryTotal({ summary }: { summary: ShownSummary }) {
+  const { days, sumTag } = summary;
   const itemCount = days.reduce((total, day) => total + day.count, 0);
   const sum = days.reduce((total, day) => total + day.sum, 0);
 
   return (
+    <div>
+      <p className="text-sm text-muted">
+        {sumTag === null ? "Items" : `${sumTag}, from ${formatNumber(itemCount)} items`}
+      </p>
+      <p className="text-2xl font-semibold">{formatNumber(sumTag === null ? itemCount : sum)}</p>
+    </div>
+  );
+}
+
+function GroupTable({ summary }: { summary: ShownSummary }) {
+  const { groups, groupBy, sumTag } = summary;
+
+  return (
     <>
-      <div>
-        <p className="text-4xl font-semibold">{formatNumber(sumTag === null ? itemCount : sum)}</p>
-        <p className="text-muted">
-          {sumTag === null ? "items" : `${sumTag}, from ${formatNumber(itemCount)} items`}
-        </p>
-      </div>
-      <DayChart days={days} sumTag={sumTag} />
-      <Table>
-        <Table.ScrollContainer>
+      <Table variant="secondary">
+        <Table.ScrollContainer className="max-h-64 overflow-y-auto">
           <Table.Content aria-label="Groups">
             <Table.Header>
               <Table.Column isRowHeader>{groupBy ?? "Item name"}</Table.Column>
-              <Table.Column>Items</Table.Column>
-              {sumTag === null ? null : <Table.Column>{sumTag}</Table.Column>}
+              <Table.Column className="text-end">Items</Table.Column>
+              {sumTag === null ? null : (
+                <Table.Column className="text-end">{sumTag}</Table.Column>
+              )}
             </Table.Header>
             <Table.Body>
               {groups.map((group, index) => (
                 <Table.Row key={index} id={index}>
                   <Table.Cell>{group.value ?? "Without this tag"}</Table.Cell>
-                  <Table.Cell className="tabular-nums">{formatNumber(group.count)}</Table.Cell>
+                  <Table.Cell className="text-end tabular-nums">
+                    {formatNumber(group.count)}
+                  </Table.Cell>
                   {sumTag === null ? null : (
-                    <Table.Cell className="tabular-nums">{formatNumber(group.sum)}</Table.Cell>
+                    <Table.Cell className="text-end tabular-nums">
+                      {formatNumber(group.sum)}
+                    </Table.Cell>
                   )}
                 </Table.Row>
               ))}
@@ -182,7 +217,9 @@ function SummaryNumbers({ summary }: { summary: ShownSummary }) {
           </Table.Content>
         </Table.ScrollContainer>
       </Table>
-      {groups.length < MOST_GROUPS ? null : <p>Only the {MOST_GROUPS} largest are shown.</p>}
+      {groups.length < MOST_GROUPS ? null : (
+        <p className="text-sm text-muted">Only the {MOST_GROUPS} largest are shown.</p>
+      )}
     </>
   );
 }
@@ -218,24 +255,53 @@ function buildBars(days: SummaryDay[], sumTag: string | null): Bar[] {
   return Array.from(bars, ([label, value]) => ({ label, value }));
 }
 
+function describeBars(bars: Bar[]): string {
+  if (bars.length === 1) {
+    return bars[0].label;
+  }
+
+  return `${bars[0].label} to ${bars[bars.length - 1].label}`;
+}
+
+/**
+ * Rounds the highest value up, so that the axis and its middle have short labels.
+ */
+function findAxisTop(highest: number): number {
+  if (highest <= 0) {
+    return 2;
+  }
+
+  const power = 10 ** Math.floor(Math.log10(highest));
+  const step = [2, 4, 6, 8].find((candidate) => candidate * power >= highest) ?? 10;
+  return step * power;
+}
+
 function DayChart({ days, sumTag }: { days: SummaryDay[]; sumTag: string | null }) {
   const bars = buildBars(days, sumTag);
-  const highest = Math.max(...bars.map((bar) => bar.value));
+  const axisTop = findAxisTop(Math.max(...bars.map((bar) => bar.value)));
   const unit = sumTag ?? "items";
 
   return (
-    <figure className="w-full" aria-label={`${unit} over time`}>
-      <div className="border-t border-separator text-sm text-muted">{formatNumber(highest)}</div>
-      <div className="flex h-36 items-end gap-0.5 border-b border-separator">
+    <figure
+      className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 text-xs text-muted"
+      aria-label={`${unit} over time`}
+    >
+      <div className="-my-2 flex flex-col justify-between text-end tabular-nums">
+        <span>{formatNumber(axisTop)}</span>
+        <span>{formatNumber(axisTop / 2)}</span>
+        <span>0</span>
+      </div>
+      <div className="relative flex h-44 items-end gap-0.5 border-y border-separator">
+        <div className="absolute inset-x-0 top-1/2 border-t border-separator" />
         {bars.map((bar) => (
           <Tooltip key={bar.label} delay={0} closeDelay={0}>
             <Tooltip.Trigger
-              className="flex h-full max-w-6 min-w-0 flex-1 items-end"
+              className="group relative flex h-full max-w-6 min-w-0 flex-1 items-end"
               aria-label={`${bar.label}: ${formatNumber(bar.value)} ${unit}`}
             >
               <div
-                className="w-full rounded-t bg-accent"
-                style={{ height: `${highest > 0 ? (Math.max(bar.value, 0) / highest) * 100 : 0}%` }}
+                className="w-full rounded-t bg-accent/70 group-hover:bg-accent"
+                style={{ height: `${(Math.max(bar.value, 0) / axisTop) * 100}%` }}
               />
             </Tooltip.Trigger>
             <Tooltip.Content>
@@ -244,12 +310,9 @@ function DayChart({ days, sumTag }: { days: SummaryDay[]; sumTag: string | null 
           </Tooltip>
         ))}
       </div>
-      <figcaption
-        className="flex min-w-60 justify-between text-sm text-muted"
-        style={{ maxWidth: `${bars.length * 1.625}rem` }}
-      >
-        <span>{bars[0].label}</span>
-        {bars.length === 1 ? null : <span>{bars[bars.length - 1].label}</span>}
+      <figcaption className="col-start-2 flex flex-wrap justify-between gap-x-4">
+        <span>{describeBars(bars)}</span>
+        <span>Days are in UTC.</span>
       </figcaption>
     </figure>
   );

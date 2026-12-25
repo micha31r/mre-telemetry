@@ -1,7 +1,8 @@
+import { Plus, TrashBin } from "@gravity-ui/icons";
 import {
   Button,
-  Card,
   Description,
+  EmptyState,
   FieldError,
   Input,
   Label,
@@ -11,10 +12,9 @@ import {
   Table,
   TextField,
 } from "@heroui/react";
-import { ErrorAlert, SubmitForm, readField, useAction } from "@mre/auth-web";
+import { ErrorAlert, FormDialog, readField, useAction } from "@mre/auth-web";
 import { useEffect, useState } from "react";
 
-import { ConfirmDeleteButton } from "./confirm_delete_button";
 import { deleteServiceKey, generateServiceKey, listServiceKeys } from "./telemetry_api";
 import type { GeneratedServiceKey, ServiceKey } from "./telemetry_api";
 
@@ -41,21 +41,16 @@ export function ServiceKeysTab({ projectId }: { projectId: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <Card.Header>
-          <Card.Title>Service keys</Card.Title>
-          <Card.Description>Your apps add items to this project with these keys.</Card.Description>
-        </Card.Header>
-        <Card.Content className="flex flex-col gap-4">
-          <ErrorAlert error={loading.error} />
-          {serviceKeys === null && loading.isPending ? <Spinner /> : null}
-          {serviceKeys === null ? null : (
-            <ServiceKeyTable serviceKeys={serviceKeys} onServiceKeyDeleted={loadServiceKeys} />
-          )}
-        </Card.Content>
-      </Card>
-      <GenerateServiceKeyCard projectId={projectId} onServiceKeyGenerated={showGeneratedKey} />
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <p className="text-sm text-muted">Your apps add items to this project with these keys.</p>
+        <NewServiceKeyDialog projectId={projectId} onServiceKeyGenerated={showGeneratedKey} />
+      </div>
+      <ErrorAlert error={loading.error} />
+      {serviceKeys === null && loading.isPending ? <Spinner className="self-center" /> : null}
+      {serviceKeys === null ? null : (
+        <ServiceKeyTable serviceKeys={serviceKeys} onServiceKeyDeleted={loadServiceKeys} />
+      )}
       <GeneratedKeyModal generatedKey={generatedKey} onClose={() => setGeneratedKey(null)} />
     </div>
   );
@@ -73,25 +68,45 @@ function ServiceKeyTable({ serviceKeys, onServiceKeyDeleted }: ServiceKeyTablePr
         <Table.Content aria-label="Service keys">
           <Table.Header>
             <Table.Column isRowHeader>Name</Table.Column>
-            <Table.Column>Can delete</Table.Column>
-            <Table.Column>Actions</Table.Column>
+            <Table.Column>What it can do</Table.Column>
+            <Table.Column className="text-end">Actions</Table.Column>
           </Table.Header>
-          <Table.Body renderEmptyState={() => "This project has no service keys yet."}>
+          <Table.Body
+            renderEmptyState={() => (
+              <EmptyState className="py-10 text-center">
+                This project has no service keys yet.
+              </EmptyState>
+            )}
+          >
             {serviceKeys.map((serviceKey) => (
               <Table.Row key={serviceKey.id} id={serviceKey.id}>
-                <Table.Cell>{serviceKey.name}</Table.Cell>
-                <Table.Cell>{serviceKey.can_delete ? "Yes" : "No"}</Table.Cell>
+                <Table.Cell className="font-medium">{serviceKey.name}</Table.Cell>
                 <Table.Cell>
-                  <ConfirmDeleteButton
-                    buttonLabel="Delete"
-                    heading={`Delete ${serviceKey.name}?`}
-                    onConfirm={async () => {
-                      await deleteServiceKey(serviceKey.id);
-                      onServiceKeyDeleted();
-                    }}
-                  >
-                    <p>Apps that use this key stop working until they get a new one.</p>
-                  </ConfirmDeleteButton>
+                  {serviceKey.can_delete ? "Add and delete items" : "Add items"}
+                </Table.Cell>
+                <Table.Cell>
+                  <div className="flex justify-end">
+                    <FormDialog
+                      trigger={
+                        <Button
+                          isIconOnly
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Delete ${serviceKey.name}`}
+                        >
+                          <TrashBin />
+                        </Button>
+                      }
+                      title={`Delete ${serviceKey.name}?`}
+                      description="Apps that use this key stop working until they get a new one."
+                      submitLabel="Delete"
+                      submitVariant="danger"
+                      onSubmit={async () => {
+                        await deleteServiceKey(serviceKey.id);
+                        onServiceKeyDeleted();
+                      }}
+                    />
+                  </div>
                 </Table.Cell>
               </Table.Row>
             ))}
@@ -102,12 +117,12 @@ function ServiceKeyTable({ serviceKeys, onServiceKeyDeleted }: ServiceKeyTablePr
   );
 }
 
-type GenerateServiceKeyCardProps = {
+type NewServiceKeyDialogProps = {
   projectId: string;
   onServiceKeyGenerated: (newKey: GeneratedServiceKey) => void;
 };
 
-function GenerateServiceKeyCard({ projectId, onServiceKeyGenerated }: GenerateServiceKeyCardProps) {
+function NewServiceKeyDialog({ projectId, onServiceKeyGenerated }: NewServiceKeyDialogProps) {
   async function generateKey(fields: FormData) {
     const name = readField(fields, "name");
     const canDelete = readField(fields, "can_delete") === "on";
@@ -116,32 +131,35 @@ function GenerateServiceKeyCard({ projectId, onServiceKeyGenerated }: GenerateSe
   }
 
   return (
-    <Card>
-      <Card.Header>
-        <Card.Title>New service key</Card.Title>
-      </Card.Header>
-      <Card.Content>
-        <SubmitForm submitLabel="Generate key" onSubmit={generateKey}>
-          <TextField isRequired name="name">
-            <Label>Name</Label>
-            <Input placeholder="Such as the app that will use it" />
-            <FieldError />
-          </TextField>
-          <Switch name="can_delete" value="on">
-            <Switch.Content>
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-              Can also delete
-            </Switch.Content>
-            <Description>
-              For an app that deletes items itself, such as when someone closes their account. If
-              the key leaks, whoever has it can delete this project's items.
-            </Description>
-          </Switch>
-        </SubmitForm>
-      </Card.Content>
-    </Card>
+    <FormDialog
+      trigger={
+        <Button>
+          <Plus />
+          New service key
+        </Button>
+      }
+      title="New service key"
+      submitLabel="Generate key"
+      onSubmit={generateKey}
+    >
+      <TextField isRequired name="name" variant="secondary">
+        <Label>Name</Label>
+        <Input placeholder="Such as the app that will use it" />
+        <FieldError />
+      </TextField>
+      <Switch name="can_delete" value="on">
+        <Switch.Content>
+          <Switch.Control>
+            <Switch.Thumb />
+          </Switch.Control>
+          Can also delete
+        </Switch.Content>
+        <Description>
+          For an app that deletes items itself, such as when someone closes their account. If
+          the key leaks, whoever has it can delete this project's items.
+        </Description>
+      </Switch>
+    </FormDialog>
   );
 }
 
@@ -183,7 +201,7 @@ function GeneratedKeyModal({ generatedKey, onClose }: GeneratedKeyModalProps) {
               Copy it into your app now. It is shown only this once, so if you lose it, generate
               a new key.
             </p>
-            <TextField isReadOnly value={generatedKey?.service_key ?? ""}>
+            <TextField isReadOnly value={generatedKey?.service_key ?? ""} variant="secondary">
               <Label>Service key</Label>
               <Input />
             </TextField>

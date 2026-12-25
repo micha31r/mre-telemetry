@@ -1,8 +1,9 @@
+import { Plus, TrashBin } from "@gravity-ui/icons";
 import {
   Button,
-  Card,
   Chip,
   Description,
+  EmptyState,
   FieldError,
   Input,
   Label,
@@ -11,10 +12,9 @@ import {
   Table,
   TextField,
 } from "@heroui/react";
-import { ErrorAlert, SubmitForm, readField, useAction } from "@mre/auth-web";
+import { ErrorAlert, FormDialog, PageHeader, readField, useAction } from "@mre/auth-web";
 import { useEffect, useState } from "react";
 
-import { ConfirmDeleteButton } from "./confirm_delete_button";
 import { createProject, deleteProject, listProjects } from "./telemetry_api";
 import type { Project } from "./telemetry_api";
 
@@ -40,24 +40,21 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Card>
-        <Card.Header>
-          <Card.Title>Projects</Card.Title>
-          <Card.Description>Each project keeps its own items and service keys.</Card.Description>
-        </Card.Header>
-        <Card.Content className="flex flex-col gap-4">
-          <ErrorAlert error={loading.error} />
-          {projects === null && loading.isPending ? <Spinner /> : null}
-          {projects === null ? null : (
-            <ProjectTable
-              projects={projects}
-              onOpenProject={onOpenProject}
-              onProjectDeleted={loadProjects}
-            />
-          )}
-        </Card.Content>
-      </Card>
-      <CreateProjectCard onProjectCreated={loadProjects} />
+      <PageHeader
+        title="Projects"
+        description="Each project keeps its own items and service keys."
+      >
+        <NewProjectDialog onProjectCreated={loadProjects} />
+      </PageHeader>
+      <ErrorAlert error={loading.error} />
+      {projects === null && loading.isPending ? <Spinner className="self-center" /> : null}
+      {projects === null ? null : (
+        <ProjectTable
+          projects={projects}
+          onOpenProject={onOpenProject}
+          onProjectDeleted={loadProjects}
+        />
+      )}
     </div>
   );
 }
@@ -76,30 +73,44 @@ function ProjectTable({ projects, onOpenProject, onProjectDeleted }: ProjectTabl
           <Table.Header>
             <Table.Column isRowHeader>Name</Table.Column>
             <Table.Column>Encryption</Table.Column>
-            <Table.Column>Actions</Table.Column>
+            <Table.Column className="text-end">Actions</Table.Column>
           </Table.Header>
-          <Table.Body renderEmptyState={() => "You have no projects yet."}>
+          <Table.Body
+            renderEmptyState={() => (
+              <EmptyState className="py-10 text-center">You have no projects yet.</EmptyState>
+            )}
+          >
             {projects.map((project) => (
               <Table.Row key={project.id} id={project.id}>
-                <Table.Cell>{project.name}</Table.Cell>
+                <Table.Cell className="font-medium">{project.name}</Table.Cell>
                 <Table.Cell>
                   <EncryptionChip isEncrypted={project.encryption} />
                 </Table.Cell>
                 <Table.Cell>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="secondary" onPress={() => onOpenProject(project)}>
+                  <div className="flex justify-end gap-2">
+                    <Button size="sm" variant="tertiary" onPress={() => onOpenProject(project)}>
                       Open
                     </Button>
-                    <ConfirmDeleteButton
-                      buttonLabel="Delete"
-                      heading={`Delete ${project.name}?`}
-                      onConfirm={async () => {
+                    <FormDialog
+                      trigger={
+                        <Button
+                          isIconOnly
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Delete ${project.name}`}
+                        >
+                          <TrashBin />
+                        </Button>
+                      }
+                      title={`Delete ${project.name}?`}
+                      description="This also deletes all of the project's items and service keys."
+                      submitLabel="Delete"
+                      submitVariant="danger"
+                      onSubmit={async () => {
                         await deleteProject(project.id);
                         onProjectDeleted();
                       }}
-                    >
-                      <p>This also deletes all of the project's items and service keys.</p>
-                    </ConfirmDeleteButton>
+                    />
                   </div>
                 </Table.Cell>
               </Table.Row>
@@ -119,11 +130,7 @@ export function EncryptionChip({ isEncrypted }: { isEncrypted: boolean }) {
   return <Chip>Not encrypted</Chip>;
 }
 
-type CreateProjectCardProps = {
-  onProjectCreated: () => void;
-};
-
-function CreateProjectCard({ onProjectCreated }: CreateProjectCardProps) {
+function NewProjectDialog({ onProjectCreated }: { onProjectCreated: () => void }) {
   async function create(fields: FormData) {
     const name = readField(fields, "name");
     const encryption = readField(fields, "encryption") === "on";
@@ -132,31 +139,34 @@ function CreateProjectCard({ onProjectCreated }: CreateProjectCardProps) {
   }
 
   return (
-    <Card>
-      <Card.Header>
-        <Card.Title>New project</Card.Title>
-      </Card.Header>
-      <Card.Content>
-        <SubmitForm submitLabel="Create project" onSubmit={create}>
-          <TextField isRequired name="name">
-            <Label>Name</Label>
-            <Input />
-            <FieldError />
-          </TextField>
-          <Switch defaultSelected name="encryption" value="on">
-            <Switch.Content>
-              <Switch.Control>
-                <Switch.Thumb />
-              </Switch.Control>
-              Encryption
-            </Switch.Content>
-            <Description>
-              Encrypts the details of every item. It cannot be changed after the project is
-              created.
-            </Description>
-          </Switch>
-        </SubmitForm>
-      </Card.Content>
-    </Card>
+    <FormDialog
+      trigger={
+        <Button>
+          <Plus />
+          New project
+        </Button>
+      }
+      title="New project"
+      submitLabel="Create project"
+      onSubmit={create}
+    >
+      <TextField isRequired name="name" variant="secondary">
+        <Label>Name</Label>
+        <Input />
+        <FieldError />
+      </TextField>
+      <Switch defaultSelected name="encryption" value="on">
+        <Switch.Content>
+          <Switch.Control>
+            <Switch.Thumb />
+          </Switch.Control>
+          Encryption
+        </Switch.Content>
+        <Description>
+          Encrypts the details of every item. It cannot be changed after the project is
+          created.
+        </Description>
+      </Switch>
+    </FormDialog>
   );
 }

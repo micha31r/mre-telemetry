@@ -1,10 +1,10 @@
+import { Funnel, Plus } from "@gravity-ui/icons";
 import {
   Button,
-  Card,
   Chip,
   Description,
+  EmptyState,
   FieldError,
-  Form,
   Input,
   Label,
   NumberField,
@@ -12,18 +12,18 @@ import {
   Table,
   TextArea,
   TextField,
+  Typography,
+  toast,
 } from "@heroui/react";
-import { ErrorAlert, SubmitForm, SuccessAlert, readField } from "@mre/auth-web";
+import { ErrorAlert, FormDialog, readField } from "@mre/auth-web";
 import { useEffect, useState } from "react";
-import type { SyntheticEvent } from "react";
 
-import { ConfirmDeleteButton } from "./confirm_delete_button";
-import { SummaryCard } from "./summary_card";
+import { SummaryCards } from "./summary_cards";
 import { addItem, deleteItems, findItems, hasAnyFilter } from "./telemetry_api";
 import type { FoundItems, Item, ItemFilters, NewItem, Tags } from "./telemetry_api";
 
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 25;
 
 const LONGEST_LIFESPAN_DAYS = 36500;
 
@@ -61,7 +61,6 @@ export function ItemsTab({ projectId }: { projectId: string }) {
   const [foundItems, setFoundItems] = useState<FoundItems | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
-  const [deletionNotice, setDeletionNotice] = useState<string | null>(null);
 
   useEffect(() => {
     // Only the newest request changes the state, so a slow older one cannot
@@ -102,60 +101,78 @@ export function ItemsTab({ projectId }: { projectId: string }) {
     };
   }, [projectId, search]);
 
+  const hasFilters = hasAnyFilter(search.enteredFilters);
+
   function showFirstPage() {
     setSearch(startSearch(search.enteredFilters));
   }
 
   async function deleteMatchingItems() {
     const deletedCount = await deleteItems(projectId, search.queryFilters);
-    setDeletionNotice(`Deleted ${describeItemCount(deletedCount)}.`);
+    toast.success(`Deleted ${describeItemCount(deletedCount)}.`);
     showFirstPage();
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <FiltersCard
-        onSearch={(filters) => {
-          setDeletionNotice(null);
-          setSearch(startSearch(filters));
-        }}
-      />
-      <SummaryCard projectId={projectId} filters={search.queryFilters} />
-      <Card>
-        <Card.Header>
-          <Card.Title>Items</Card.Title>
-          <Card.Description>Newest first.</Card.Description>
-        </Card.Header>
-        <Card.Content className="flex flex-col gap-4">
-          <ErrorAlert error={loadError} />
-          <SuccessAlert message={deletionNotice} />
-          {foundItems === null ? null : (
-            <>
-              <div>
-                <ConfirmDeleteButton
-                  buttonLabel="Delete matching"
-                  heading="Delete the matching items?"
-                  isDisabled={isLoading || !hasAnyFilter(search.enteredFilters)}
-                  onConfirm={deleteMatchingItems}
-                >
-                  <p>
-                    This deletes {describeItemCount(foundItems.total)} that match the search
-                    shown.
-                  </p>
-                </ConfirmDeleteButton>
-              </div>
-              <ItemTable
-                foundItems={foundItems}
-                page={search.page}
-                isLoading={isLoading}
-                onShowPage={(page) => setSearch({ ...search, page })}
-              />
-            </>
-          )}
-          {foundItems === null && isLoading ? <Spinner /> : null}
-        </Card.Content>
-      </Card>
-      <AddItemCard projectId={projectId} onItemAdded={showFirstPage} />
+      <div className="flex flex-wrap items-center gap-2">
+        <FilterDialog
+          filters={search.enteredFilters}
+          onFilter={(filters) => setSearch(startSearch(filters))}
+        />
+        {describeFilters(search.enteredFilters).map((filter) => (
+          <Chip key={filter}>{filter}</Chip>
+        ))}
+        {hasFilters ? (
+          <Button size="sm" variant="ghost" onPress={() => setSearch(startSearch(NO_FILTERS))}>
+            Clear
+          </Button>
+        ) : null}
+      </div>
+      <SummaryCards projectId={projectId} filters={search.queryFilters} />
+      <ErrorAlert error={loadError} />
+      {foundItems === null && isLoading ? <Spinner className="self-center" /> : null}
+      {foundItems === null ? null : (
+        <section className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Typography type="h2" className="text-base">
+              Items
+            </Typography>
+            <Chip size="sm">{foundItems.total.toLocaleString()}</Chip>
+            <div className="ms-auto flex flex-wrap gap-2">
+              {hasFilters ? (
+                <FormDialog
+                  trigger={
+                    <Button
+                      size="sm"
+                      variant="tertiary"
+                      isDisabled={isLoading || foundItems.total === 0}
+                    >
+                      Delete matching
+                    </Button>
+                  }
+                  title="Delete the matching items?"
+                  description={
+                    `This deletes ${describeItemCount(foundItems.total)} ` +
+                    "that match the filters shown."
+                  }
+                  submitLabel="Delete"
+                  submitVariant="danger"
+                  onSubmit={deleteMatchingItems}
+                />
+              ) : null}
+              <AddItemDialog projectId={projectId} onItemAdded={showFirstPage} />
+            </div>
+          </div>
+          <ItemTable
+            foundItems={foundItems}
+            page={search.page}
+            isLoading={isLoading}
+            emptyText={hasFilters ? "No items match the filters." : "This project has no items yet."}
+            onShowPage={(page) => setSearch({ ...search, page })}
+          />
+        </section>
+      )}
     </div>
   );
 }
@@ -200,55 +217,100 @@ function toIsoDateTime(localDateTime: string): string | null {
   return new Date(localDateTime).toISOString();
 }
 
-function FiltersCard({ onSearch }: { onSearch: (filters: ItemFilters) => void }) {
-  function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const fields = new FormData(event.currentTarget);
+function toLocalDateTime(isoDateTime: string | null): string {
+  if (isoDateTime === null) {
+    return "";
+  }
+
+  const date = new Date(isoDateTime);
+  const offsetMilliseconds = date.getTimezoneOffset() * 60 * 1000;
+  const localDate = new Date(date.getTime() - offsetMilliseconds);
+  return localDate.toISOString().slice(0, "2026-01-31T09:30".length);
+}
+
+function describeFilters(filters: ItemFilters): string[] {
+  const descriptions: string[] = [];
+
+  if (filters.name !== null) {
+    descriptions.push(`Name: ${filters.name}`);
+  }
+
+  descriptions.push(...filters.tags);
+
+  if (filters.since !== null) {
+    descriptions.push(`Since ${formatTime(filters.since)}`);
+  }
+
+  if (filters.until !== null) {
+    descriptions.push(`Until ${formatTime(filters.until)}`);
+  }
+
+  return descriptions;
+}
+
+type FilterDialogProps = {
+  filters: ItemFilters;
+  onFilter: (filters: ItemFilters) => void;
+};
+
+function FilterDialog({ filters, onFilter }: FilterDialogProps) {
+  async function applyFilters(fields: FormData) {
     const name = readField(fields, "name").trim();
 
-    const filters: ItemFilters = {
+    onFilter({
       name: name === "" ? null : name,
       tags: splitIntoLines(readField(fields, "tags")),
       since: toIsoDateTime(readField(fields, "since")),
       until: toIsoDateTime(readField(fields, "until")),
-    };
-
-    onSearch(filters);
+    });
   }
 
   return (
-    <Card>
-      <Card.Header>
-        <Card.Title>Filters</Card.Title>
-      </Card.Header>
-      <Card.Content>
-        <Form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-          <TextField name="name">
-            <Label>Name</Label>
-            <Input />
-          </TextField>
-          <TextField name="tags" validate={findTagFiltersProblem}>
-            <Label>Tags</Label>
-            <TextArea placeholder="user:42" />
-            <Description>One key:value on each line. Items must match all of them.</Description>
-            <FieldError />
-          </TextField>
-          <div className="flex flex-wrap gap-4">
-            <TextField name="since" type="datetime-local">
-              <Label>Since</Label>
-              <Input />
-            </TextField>
-            <TextField name="until" type="datetime-local">
-              <Label>Until</Label>
-              <Input />
-            </TextField>
-          </div>
-          <div>
-            <Button type="submit">Search</Button>
-          </div>
-        </Form>
-      </Card.Content>
-    </Card>
+    <FormDialog
+      trigger={
+        <Button variant="tertiary">
+          <Funnel />
+          Filter
+        </Button>
+      }
+      title="Filter the items"
+      submitLabel="Show items"
+      onSubmit={applyFilters}
+    >
+      <TextField name="name" variant="secondary" defaultValue={filters.name ?? ""}>
+        <Label>Name</Label>
+        <Input />
+      </TextField>
+      <TextField
+        name="tags"
+        variant="secondary"
+        defaultValue={filters.tags.join("\n")}
+        validate={findTagFiltersProblem}
+      >
+        <Label>Tags</Label>
+        <TextArea placeholder="user:42" />
+        <Description>One key:value on each line. Items must match all of them.</Description>
+        <FieldError />
+      </TextField>
+      <TextField
+        name="since"
+        type="datetime-local"
+        variant="secondary"
+        defaultValue={toLocalDateTime(filters.since)}
+      >
+        <Label>Since</Label>
+        <Input />
+      </TextField>
+      <TextField
+        name="until"
+        type="datetime-local"
+        variant="secondary"
+        defaultValue={toLocalDateTime(filters.until)}
+      >
+        <Label>Until</Label>
+        <Input />
+      </TextField>
+    </FormDialog>
   );
 }
 
@@ -256,10 +318,11 @@ type ItemTableProps = {
   foundItems: FoundItems;
   page: number;
   isLoading: boolean;
+  emptyText: string;
   onShowPage: (page: number) => void;
 };
 
-function ItemTable({ foundItems, page, isLoading, onShowPage }: ItemTableProps) {
+function ItemTable({ foundItems, page, isLoading, emptyText, onShowPage }: ItemTableProps) {
   const pageCount = Math.max(1, Math.ceil(foundItems.total / PAGE_SIZE));
   const hasPreviousPage = page > 1;
   const hasNextPage = page < pageCount;
@@ -275,7 +338,11 @@ function ItemTable({ foundItems, page, isLoading, onShowPage }: ItemTableProps) 
             <Table.Column>Details</Table.Column>
             <Table.Column>Lifespan</Table.Column>
           </Table.Header>
-          <Table.Body renderEmptyState={() => "No items match."}>
+          <Table.Body
+            renderEmptyState={() => (
+              <EmptyState className="py-10 text-center">{emptyText}</EmptyState>
+            )}
+          >
             {foundItems.items.map((item, index) => (
               <ItemRow key={`${page}-${index}`} rowId={`${page}-${index}`} item={item} />
             ))}
@@ -283,13 +350,13 @@ function ItemTable({ foundItems, page, isLoading, onShowPage }: ItemTableProps) 
         </Table.Content>
       </Table.ScrollContainer>
       <Table.Footer className="flex flex-wrap items-center justify-between gap-4">
-        <span>
-          Page {page} of {pageCount}, {describeItemCount(foundItems.total)} in total
+        <span className="text-sm text-muted">
+          Page {page} of {pageCount}
         </span>
         <div className="flex gap-2">
           <Button
             size="sm"
-            variant="secondary"
+            variant="tertiary"
             isDisabled={!hasPreviousPage || isLoading}
             onPress={() => onShowPage(page - 1)}
           >
@@ -297,7 +364,7 @@ function ItemTable({ foundItems, page, isLoading, onShowPage }: ItemTableProps) 
           </Button>
           <Button
             size="sm"
-            variant="secondary"
+            variant="tertiary"
             isDisabled={!hasNextPage || isLoading}
             onPress={() => onShowPage(page + 1)}
           >
@@ -321,14 +388,22 @@ function formatLifespan(lifespanDays: number | null): string {
   return `${lifespanDays} days`;
 }
 
+function formatTime(isoDateTime: string): string {
+  return new Date(isoDateTime).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
 function ItemRow({ rowId, item }: { rowId: string; item: Item }) {
   const tagEntries = Object.entries(item.tags);
-  const time = new Date(item.timestamp).toLocaleString();
 
   return (
     <Table.Row id={rowId}>
-      <Table.Cell>{time}</Table.Cell>
-      <Table.Cell>{item.name}</Table.Cell>
+      <Table.Cell className="whitespace-nowrap tabular-nums">
+        {formatTime(item.timestamp)}
+      </Table.Cell>
+      <Table.Cell className="font-medium">{item.name}</Table.Cell>
       <Table.Cell>
         <div className="flex flex-wrap gap-1">
           {tagEntries.map(([tagName, tagValue]) => (
@@ -402,62 +477,62 @@ function readNewItem(fields: FormData): NewItem {
   return newItem;
 }
 
-type AddItemCardProps = {
+type AddItemDialogProps = {
   projectId: string;
   onItemAdded: () => void;
 };
 
-function AddItemCard({ projectId, onItemAdded }: AddItemCardProps) {
-  const [notice, setNotice] = useState<string | null>(null);
-
+function AddItemDialog({ projectId, onItemAdded }: AddItemDialogProps) {
   async function add(fields: FormData) {
-    setNotice(null);
     await addItem(projectId, readNewItem(fields));
-    setNotice("Added the item.");
+    toast.success("Added the item.");
     onItemAdded();
   }
 
   return (
-    <Card>
-      <Card.Header>
-        <Card.Title>Add an item</Card.Title>
-        <Card.Description>Its time is now.</Card.Description>
-      </Card.Header>
-      <Card.Content>
-        <SubmitForm submitLabel="Add item" onSubmit={add}>
-          <TextField isRequired name="name">
-            <Label>Name</Label>
-            <Input />
-            <FieldError />
-          </TextField>
-          <TextField name="tags" validate={findTagsJsonProblem}>
-            <Label>Tags</Label>
-            <TextArea placeholder='{"user": "42"}' />
-            <Description>A JSON object of text or number values.</Description>
-            <FieldError />
-          </TextField>
-          <TextField name="details">
-            <Label>Details</Label>
-            <TextArea />
-          </TextField>
-          <NumberField
-            name="lifespan"
-            minValue={1}
-            maxValue={LONGEST_LIFESPAN_DAYS}
-            formatOptions={{ maximumFractionDigits: 0 }}
-          >
-            <Label>Lifespan in days</Label>
-            <NumberField.Group>
-              <NumberField.DecrementButton />
-              <NumberField.Input />
-              <NumberField.IncrementButton />
-            </NumberField.Group>
-            <Description>Leave it empty to keep the item forever.</Description>
-            <FieldError />
-          </NumberField>
-          <SuccessAlert message={notice} />
-        </SubmitForm>
-      </Card.Content>
-    </Card>
+    <FormDialog
+      trigger={
+        <Button size="sm" variant="tertiary">
+          <Plus />
+          Add an item
+        </Button>
+      }
+      title="Add an item"
+      description="Its time is now."
+      submitLabel="Add item"
+      onSubmit={add}
+    >
+      <TextField isRequired name="name" variant="secondary">
+        <Label>Name</Label>
+        <Input />
+        <FieldError />
+      </TextField>
+      <TextField name="tags" variant="secondary" validate={findTagsJsonProblem}>
+        <Label>Tags</Label>
+        <TextArea placeholder='{"user": "42"}' />
+        <Description>A JSON object of text or number values.</Description>
+        <FieldError />
+      </TextField>
+      <TextField name="details" variant="secondary">
+        <Label>Details</Label>
+        <TextArea />
+      </TextField>
+      <NumberField
+        name="lifespan"
+        variant="secondary"
+        minValue={1}
+        maxValue={LONGEST_LIFESPAN_DAYS}
+        formatOptions={{ maximumFractionDigits: 0 }}
+      >
+        <Label>Lifespan in days</Label>
+        <NumberField.Group>
+          <NumberField.DecrementButton />
+          <NumberField.Input />
+          <NumberField.IncrementButton />
+        </NumberField.Group>
+        <Description>Leave it empty to keep the item forever.</Description>
+        <FieldError />
+      </NumberField>
+    </FormDialog>
   );
 }
