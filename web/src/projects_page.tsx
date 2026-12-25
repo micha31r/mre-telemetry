@@ -161,7 +161,7 @@ function NewProjectDialog({ onProjectCreated }: { onProjectCreated: () => void }
   return (
     <FormDialog
       trigger={
-        <Button>
+        <Button size="sm">
           <Plus />
           New project
         </Button>

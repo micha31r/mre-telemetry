@@ -1,4 +1,4 @@
-import { Breadcrumbs, Tabs } from "@heroui/react";
+import { Button, Tabs } from "@heroui/react";
 import { PageHeader } from "@mre/auth-web";
 
 import { ItemsTab } from "./items_tab";
@@ -14,16 +14,30 @@ type ProjectPageProps = {
 
 export function ProjectPage({ project, onBackToProjects }: ProjectPageProps) {
   return (
-    <div className="flex flex-col gap-4">
-      <Breadcrumbs className="min-h-9 items-center">
-        <Breadcrumbs.Item onPress={onBackToProjects}>Projects</Breadcrumbs.Item>
-        <Breadcrumbs.Item>{project.name}</Breadcrumbs.Item>
-      </Breadcrumbs>
+    <>
+      <PageHeader
+        title={project.name}
+        parent={
+          <>
+            <Button
+              className="-ms-3 text-muted"
+              size="sm"
+              variant="ghost"
+              onPress={onBackToProjects}
+            >
+              Projects
+            </Button>
+            <span aria-hidden className="-ms-2 text-muted">
+              /
+            </span>
+          </>
+        }
+      >
+        <EncryptionChip isEncrypted={project.encryption} />
+      </PageHeader>
       <Tabs className="gap-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <PageHeader title={project.name} />
-          <EncryptionChip isEncrypted={project.encryption} />
-          <Tabs.ListContainer className="ms-auto">
+        <div>
+          <Tabs.ListContainer>
             <Tabs.List aria-label="Project sections">
               <Tabs.Tab id="items">
                 Items
@@ -43,6 +57,6 @@ export function ProjectPage({ project, onBackToProjects }: ProjectPageProps) {
           <ServiceKeysTab projectId={project.id} />
         </Tabs.Panel>
       </Tabs>
-    </div>
+    </>
   );
 }

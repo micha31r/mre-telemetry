@@ -1,10 +1,10 @@
 # Telemetry web
 
-A website for the person who runs a telemetry instance. They log in with their
-account, then manage their projects, each project's service keys and the items
-their apps sent. A summary shows the views or the visitors for each day and tag.
-Logging in and the account settings come from the
-[auth screens](../../auth/web/README.md).
+A website for the person who runs a telemetry instance. Visitors see a home
+page. The owner logs in, then manages their projects, each project's service
+keys and the items their apps sent. A summary shows the views or the visitors
+for each day and tag. The layout of the home page, logging in and the account
+settings come from the [auth screens](../../auth/web/README.md).
 
 Debug mode, a switch in the settings, adds a form for adding items by hand.
 
