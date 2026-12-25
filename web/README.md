@@ -29,7 +29,7 @@ Create a Vercel project with these settings:
 | `BACKEND_URL` environment variable       | The telemetry service       |
 
 `BACKEND_URL` is an address such as `https://telemetry-api.example.com`.
-`vercel.ts` forwards `/v1` to it and sends every other path to `index.html`.
+`vercel.json` forwards `/v1` to it and sends every other path to `index.html`.
 
 ## Passkeys
 
