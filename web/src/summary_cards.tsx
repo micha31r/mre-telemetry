@@ -1,4 +1,4 @@
-import { Card, EmptyState, ListBox, Select, Table, Tooltip } from "@heroui/react";
+import { Card, EmptyState, ListBox, Select, Skeleton, Table, Tooltip } from "@heroui/react";
 import { ErrorAlert } from "@mre/auth-web";
 import { useEffect, useState } from "react";
 
@@ -104,6 +104,15 @@ export function SummaryCards({ projectId, filters, viewingMode }: SummaryCardsPr
       isLatestRequest = false;
     };
   }, [projectId, filters, groupBy, sumTag, viewingMode]);
+
+  if (summary === null && loadError === null) {
+    return (
+      <Card>
+        <Skeleton className="h-11 w-32" />
+        <Skeleton className="h-44" />
+      </Card>
+    );
+  }
 
   if (summary === null || summary.days.length === 0) {
     return <ErrorAlert error={loadError} />;

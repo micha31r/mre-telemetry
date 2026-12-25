@@ -7,7 +7,6 @@ import {
   Input,
   Label,
   Modal,
-  Spinner,
   Switch,
   Table,
   TextField,
@@ -15,6 +14,7 @@ import {
 import { ErrorAlert, FormDialog, readField, useAction } from "@mre/auth-web";
 import { useEffect, useState } from "react";
 
+import { renderLoadingRows } from "./loading_rows";
 import { deleteServiceKey, generateServiceKey, listServiceKeys } from "./telemetry_api";
 import type { GeneratedServiceKey, ServiceKey } from "./telemetry_api";
 
@@ -47,8 +47,7 @@ export function ServiceKeysTab({ projectId }: { projectId: string }) {
         <NewServiceKeyDialog projectId={projectId} onServiceKeyGenerated={showGeneratedKey} />
       </div>
       <ErrorAlert error={loading.error} />
-      {serviceKeys === null && loading.isPending ? <Spinner color="current" className="self-center" /> : null}
-      {serviceKeys === null ? null : (
+      {serviceKeys === null && loading.error !== null ? null : (
         <ServiceKeyTable serviceKeys={serviceKeys} onServiceKeyDeleted={loadServiceKeys} />
       )}
       <GeneratedKeyModal generatedKey={generatedKey} onClose={() => setGeneratedKey(null)} />
@@ -57,7 +56,8 @@ export function ServiceKeysTab({ projectId }: { projectId: string }) {
 }
 
 type ServiceKeyTableProps = {
-  serviceKeys: ServiceKey[];
+  // Null while they load.
+  serviceKeys: ServiceKey[] | null;
   onServiceKeyDeleted: () => void;
 };
 
@@ -80,7 +80,7 @@ function ServiceKeyTable({ serviceKeys, onServiceKeyDeleted }: ServiceKeyTablePr
               </EmptyState>
             )}
           >
-            {serviceKeys.map((serviceKey) => (
+            {serviceKeys?.map((serviceKey) => (
               <Table.Row key={serviceKey.id} id={serviceKey.id}>
                 <Table.Cell className="font-medium">{serviceKey.name}</Table.Cell>
                 <Table.Cell>
@@ -111,7 +111,7 @@ function ServiceKeyTable({ serviceKeys, onServiceKeyDeleted }: ServiceKeyTablePr
                   </div>
                 </Table.Cell>
               </Table.Row>
-            ))}
+            )) ?? renderLoadingRows(3)}
           </Table.Body>
         </Table.Content>
       </Table.ScrollContainer>

@@ -15,7 +15,7 @@ type ProjectPageProps = {
 export function ProjectPage({ project, onBackToProjects }: ProjectPageProps) {
   return (
     <div className="flex flex-col gap-4">
-      <Breadcrumbs>
+      <Breadcrumbs className="min-h-9 items-center">
         <Breadcrumbs.Item onPress={onBackToProjects}>Projects</Breadcrumbs.Item>
         <Breadcrumbs.Item>{project.name}</Breadcrumbs.Item>
       </Breadcrumbs>

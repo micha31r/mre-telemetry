@@ -8,7 +8,6 @@ import {
   Input,
   Label,
   NumberField,
-  Spinner,
   Table,
   TextArea,
   TextField,
@@ -20,6 +19,7 @@ import {
 import { ErrorAlert, FormDialog, readField, useDebugMode } from "@mre/auth-web";
 import { useEffect, useState } from "react";
 
+import { renderLoadingRows } from "./loading_rows";
 import { SummaryCards } from "./summary_cards";
 import { addItem, deleteItems, findItems, hasAnyFilter } from "./telemetry_api";
 import type {
@@ -160,16 +160,17 @@ export function ItemsTab({ projectId }: { projectId: string }) {
         viewingMode={viewingMode}
       />
       <ErrorAlert error={loadError} />
-      {foundItems === null && isLoading ? <Spinner color="current" className="self-center" /> : null}
-      {foundItems === null ? null : (
+      {foundItems === null && loadError !== null ? null : (
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Typography type="h2" className="text-base">
               Items
             </Typography>
-            <Chip size="sm">{foundItems.total.toLocaleString()}</Chip>
+            {foundItems === null ? null : (
+              <Chip size="sm">{foundItems.total.toLocaleString()}</Chip>
+            )}
             <div className="ms-auto flex flex-wrap gap-2">
-              {hasFilters ? (
+              {hasFilters && foundItems !== null ? (
                 <FormDialog
                   trigger={
                     <Button
@@ -345,7 +346,8 @@ function FilterDialog({ filters, onFilter }: FilterDialogProps) {
 }
 
 type ItemTableProps = {
-  foundItems: FoundItems;
+  // Null while they load.
+  foundItems: FoundItems | null;
   page: number;
   isLoading: boolean;
   emptyText: string;
@@ -353,7 +355,7 @@ type ItemTableProps = {
 };
 
 function ItemTable({ foundItems, page, isLoading, emptyText, onShowPage }: ItemTableProps) {
-  const pageCount = Math.max(1, Math.ceil(foundItems.total / PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil((foundItems?.total ?? 0) / PAGE_SIZE));
   const hasPreviousPage = page > 1;
   const hasNextPage = page < pageCount;
 
@@ -370,9 +372,9 @@ function ItemTable({ foundItems, page, isLoading, emptyText, onShowPage }: ItemT
               <EmptyState className="py-10 text-center">{emptyText}</EmptyState>
             )}
           >
-            {foundItems.items.map((item, index) => (
+            {foundItems?.items.map((item, index) => (
               <ItemRow key={`${page}-${index}`} rowId={`${page}-${index}`} item={item} />
-            ))}
+            )) ?? renderLoadingRows(2)}
           </Table.Body>
         </Table.Content>
       </Table.ScrollContainer>

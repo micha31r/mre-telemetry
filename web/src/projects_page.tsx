@@ -23,6 +23,7 @@ import {
 } from "@mre/auth-web";
 import { useEffect, useState } from "react";
 
+import { renderLoadingRows } from "./loading_rows";
 import { ProjectPage } from "./project_page";
 import { createProject, deleteProject, listProjects } from "./telemetry_api";
 import type { Project } from "./telemetry_api";
@@ -56,7 +57,7 @@ export function ProjectsPage() {
     );
   }
 
-  if (projects === null && loading.error === null) {
+  if (projects === null && loading.error === null && openId !== undefined) {
     return <Spinner color="current" className="mx-auto flex" />;
   }
 
@@ -66,7 +67,7 @@ export function ProjectsPage() {
         <NewProjectDialog onProjectCreated={loadProjects} />
       </PageHeader>
       <ErrorAlert error={loading.error} />
-      {projects === null ? null : (
+      {projects === null && loading.error !== null ? null : (
         <ProjectTable projects={projects} onProjectDeleted={loadProjects} />
       )}
     </div>
@@ -74,7 +75,8 @@ export function ProjectsPage() {
 }
 
 type ProjectTableProps = {
-  projects: Project[];
+  // Null while they load.
+  projects: Project[] | null;
   onProjectDeleted: () => void;
 };
 
@@ -95,7 +97,7 @@ function ProjectTable({ projects, onProjectDeleted }: ProjectTableProps) {
               <EmptyState className="py-10 text-center">You have no projects yet.</EmptyState>
             )}
           >
-            {projects.map((project) => (
+            {projects?.map((project) => (
               <Table.Row
                 key={project.id}
                 className="cursor-(--cursor-interactive)"
@@ -132,7 +134,7 @@ function ProjectTable({ projects, onProjectDeleted }: ProjectTableProps) {
                   </div>
                 </Table.Cell>
               </Table.Row>
-            ))}
+            )) ?? renderLoadingRows(3)}
           </Table.Body>
         </Table.Content>
       </Table.ScrollContainer>
