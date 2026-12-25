@@ -13,16 +13,11 @@ import {
   TextArea,
   TextField,
 } from "@heroui/react";
+import { ErrorAlert, SubmitForm, SuccessAlert, readField } from "@mre/auth-web";
 import { useEffect, useState } from "react";
 import type { SyntheticEvent } from "react";
 
-import {
-  ConfirmDeleteButton,
-  ErrorAlert,
-  SuccessAlert,
-  readFormField,
-  useAction,
-} from "./action_helpers";
+import { ConfirmDeleteButton } from "./confirm_delete_button";
 import { addItem, deleteItems, findItems, hasAnyFilter } from "./telemetry_api";
 import type { FoundItems, Item, ItemFilters, NewItem, Tags } from "./telemetry_api";
 
@@ -40,32 +35,18 @@ const NO_FILTERS: ItemFilters = {
 
 const TAGS_JSON_PROBLEM = 'Write the tags as a JSON object, such as {"user": "42"}.';
 
-/**
- * Holds the filters as the user entered them and the filters sent to the
- * backend, which always have an until.
- */
 type ItemSearch = {
+  // As the user entered them, so until can be null.
   enteredFilters: ItemFilters;
+
+  // Always have an until, so items that arrive later do not shift the pages and
+  // are not deleted with the ones shown.
   queryFilters: ItemFilters;
   page: number;
 };
 
-type ShownItems = {
-  search: ItemSearch;
-  foundItems: FoundItems;
-};
-
-/**
- * Builds the search for the first page. When the filters have no until, it is
- * set to now and kept for every later page, so items that arrive while paging
- * do not shift the pages.
- */
-function buildFirstPageSearch(enteredFilters: ItemFilters): ItemSearch {
-  let until = enteredFilters.until;
-
-  if (until === null) {
-    until = new Date().toISOString();
-  }
+function startSearch(enteredFilters: ItemFilters): ItemSearch {
+  const until = enteredFilters.until ?? new Date().toISOString();
 
   return {
     enteredFilters,
@@ -75,10 +56,8 @@ function buildFirstPageSearch(enteredFilters: ItemFilters): ItemSearch {
 }
 
 export function ItemsTab({ projectId }: { projectId: string }) {
-  const [requestedSearch, setRequestedSearch] = useState<ItemSearch>(() =>
-    buildFirstPageSearch(NO_FILTERS),
-  );
-  const [shownItems, setShownItems] = useState<ShownItems | null>(null);
+  const [search, setSearch] = useState(() => startSearch(NO_FILTERS));
+  const [foundItems, setFoundItems] = useState<FoundItems | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [deletionNotice, setDeletionNotice] = useState<string | null>(null);
@@ -93,19 +72,19 @@ export function ItemsTab({ projectId }: { projectId: string }) {
       setLoadError(null);
 
       try {
-        const foundItems = await findItems(
+        const loadedItems = await findItems(
           projectId,
-          requestedSearch.queryFilters,
-          requestedSearch.page,
+          search.queryFilters,
+          search.page,
           PAGE_SIZE,
         );
 
         if (isLatestRequest) {
-          setShownItems({ search: requestedSearch, foundItems });
+          setFoundItems(loadedItems);
         }
       } catch (error) {
         if (isLatestRequest) {
-          setShownItems(null);
+          setFoundItems(null);
           setLoadError(error);
         }
       } finally {
@@ -120,24 +99,26 @@ export function ItemsTab({ projectId }: { projectId: string }) {
     return () => {
       isLatestRequest = false;
     };
-  }, [projectId, requestedSearch]);
+  }, [projectId, search]);
 
-  function search(enteredFilters: ItemFilters) {
-    setDeletionNotice(null);
-    setRequestedSearch(buildFirstPageSearch(enteredFilters));
+  function showFirstPage() {
+    setSearch(startSearch(search.enteredFilters));
   }
 
-  function showPage(shownSearch: ItemSearch, page: number) {
-    setRequestedSearch({ ...shownSearch, page });
-  }
-
-  function reloadFirstPage() {
-    setRequestedSearch(buildFirstPageSearch(requestedSearch.enteredFilters));
+  async function deleteMatchingItems() {
+    const deletedCount = await deleteItems(projectId, search.queryFilters);
+    setDeletionNotice(`Deleted ${describeItemCount(deletedCount)}.`);
+    showFirstPage();
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <FiltersCard onSearch={search} />
+      <FiltersCard
+        onSearch={(filters) => {
+          setDeletionNotice(null);
+          setSearch(startSearch(filters));
+        }}
+      />
       <Card>
         <Card.Header>
           <Card.Title>Items</Card.Title>
@@ -146,69 +127,33 @@ export function ItemsTab({ projectId }: { projectId: string }) {
         <Card.Content className="flex flex-col gap-4">
           <ErrorAlert error={loadError} />
           <SuccessAlert message={deletionNotice} />
-          {shownItems === null ? null : (
+          {foundItems === null ? null : (
             <>
-              <DeleteShownItemsButton
-                projectId={projectId}
-                shownItems={shownItems}
-                isDisabled={isLoading}
-                onItemsDeleted={(deletedCount) => {
-                  setDeletionNotice(`Deleted ${describeItemCount(deletedCount)}.`);
-                  reloadFirstPage();
-                }}
-              />
+              <div>
+                <ConfirmDeleteButton
+                  buttonLabel="Delete matching"
+                  heading="Delete the matching items?"
+                  isDisabled={isLoading || !hasAnyFilter(search.enteredFilters)}
+                  onConfirm={deleteMatchingItems}
+                >
+                  <p>
+                    This deletes {describeItemCount(foundItems.total)} that match the search
+                    shown.
+                  </p>
+                </ConfirmDeleteButton>
+              </div>
               <ItemTable
-                foundItems={shownItems.foundItems}
-                page={shownItems.search.page}
+                foundItems={foundItems}
+                page={search.page}
                 isLoading={isLoading}
-                onShowPage={(page) => showPage(shownItems.search, page)}
+                onShowPage={(page) => setSearch({ ...search, page })}
               />
             </>
           )}
-          {shownItems === null && isLoading ? <Spinner /> : null}
+          {foundItems === null && isLoading ? <Spinner /> : null}
         </Card.Content>
       </Card>
-      <AddItemCard projectId={projectId} onItemAdded={reloadFirstPage} />
-    </div>
-  );
-}
-
-type DeleteShownItemsButtonProps = {
-  projectId: string;
-  shownItems: ShownItems;
-  isDisabled: boolean;
-  onItemsDeleted: (deletedCount: number) => void;
-};
-
-/**
- * Deletes with the exact filters, until included, of the search whose results
- * are shown, so it deletes the items the dialog counts.
- */
-function DeleteShownItemsButton({
-  projectId,
-  shownItems,
-  isDisabled,
-  onItemsDeleted,
-}: DeleteShownItemsButtonProps) {
-  const shownSearch = shownItems.search;
-  const matchingCount = shownItems.foundItems.total;
-  const hasUserFilter = hasAnyFilter(shownSearch.enteredFilters);
-
-  async function deleteShownItems() {
-    const deletedCount = await deleteItems(projectId, shownSearch.queryFilters);
-    onItemsDeleted(deletedCount);
-  }
-
-  return (
-    <div>
-      <ConfirmDeleteButton
-        buttonLabel="Delete matching"
-        heading="Delete the matching items?"
-        isDisabled={isDisabled || !hasUserFilter}
-        onConfirm={deleteShownItems}
-      >
-        <p>This deletes {describeItemCount(matchingCount)} that match the search shown.</p>
-      </ConfirmDeleteButton>
+      <AddItemCard projectId={projectId} onItemAdded={showFirstPage} />
     </div>
   );
 }
@@ -257,13 +202,13 @@ function FiltersCard({ onSearch }: { onSearch: (filters: ItemFilters) => void })
   function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    const name = readFormField(fields, "name").trim();
+    const name = readField(fields, "name").trim();
 
     const filters: ItemFilters = {
       name: name === "" ? null : name,
-      tags: splitIntoLines(readFormField(fields, "tags")),
-      since: toIsoDateTime(readFormField(fields, "since")),
-      until: toIsoDateTime(readFormField(fields, "until")),
+      tags: splitIntoLines(readField(fields, "tags")),
+      since: toIsoDateTime(readField(fields, "since")),
+      until: toIsoDateTime(readField(fields, "until")),
     };
 
     onSearch(filters);
@@ -433,12 +378,12 @@ function findTagsJsonProblem(text: string): string | null {
 
 function readNewItem(fields: FormData): NewItem {
   const newItem: NewItem = {
-    name: readFormField(fields, "name"),
+    name: readField(fields, "name"),
   };
 
-  const tagsText = readFormField(fields, "tags");
-  const details = readFormField(fields, "details");
-  const lifespanText = readFormField(fields, "lifespan");
+  const tagsText = readField(fields, "tags");
+  const details = readField(fields, "details");
+  const lifespanText = readField(fields, "lifespan");
 
   if (tagsText.trim() !== "") {
     newItem.tags = JSON.parse(tagsText) as Tags;
@@ -461,21 +406,13 @@ type AddItemCardProps = {
 };
 
 function AddItemCard({ projectId, onItemAdded }: AddItemCardProps) {
-  const adding = useAction();
   const [notice, setNotice] = useState<string | null>(null);
 
-  async function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const newItem = readNewItem(new FormData(form));
+  async function add(fields: FormData) {
     setNotice(null);
-
-    await adding.run(async () => {
-      await addItem(projectId, newItem);
-      form.reset();
-      setNotice("Added the item.");
-      onItemAdded();
-    });
+    await addItem(projectId, readNewItem(fields));
+    setNotice("Added the item.");
+    onItemAdded();
   }
 
   return (
@@ -485,7 +422,7 @@ function AddItemCard({ projectId, onItemAdded }: AddItemCardProps) {
         <Card.Description>Its time is now.</Card.Description>
       </Card.Header>
       <Card.Content>
-        <Form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+        <SubmitForm submitLabel="Add item" onSubmit={add}>
           <TextField isRequired name="name">
             <Label>Name</Label>
             <Input />
@@ -516,14 +453,8 @@ function AddItemCard({ projectId, onItemAdded }: AddItemCardProps) {
             <Description>Leave it empty to keep the item forever.</Description>
             <FieldError />
           </NumberField>
-          <ErrorAlert error={adding.error} />
           <SuccessAlert message={notice} />
-          <div>
-            <Button type="submit" isPending={adding.isPending}>
-              Add item
-            </Button>
-          </div>
-        </Form>
+        </SubmitForm>
       </Card.Content>
     </Card>
   );

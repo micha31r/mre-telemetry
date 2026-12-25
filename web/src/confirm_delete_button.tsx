@@ -1,88 +1,8 @@
-import { Alert, AlertDialog, Button } from "@heroui/react";
+import { AlertDialog, Button } from "@heroui/react";
+import { ErrorAlert, useAction } from "@mre/auth-web";
 import { useState } from "react";
 import type { ReactNode } from "react";
 
-
-export function useAction() {
-  const [isPending, setIsPending] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-
-  /**
-   * Runs the action and keeps its error for an ErrorAlert. Returns true when
-   * the action finished without an error.
-   */
-  async function run(action: () => Promise<void>): Promise<boolean> {
-    setIsPending(true);
-    setError(null);
-
-    try {
-      await action();
-      return true;
-    } catch (caughtError) {
-      setError(caughtError);
-      return false;
-    } finally {
-      setIsPending(false);
-    }
-  }
-
-  function clearError() {
-    setError(null);
-  }
-
-  return {
-    isPending,
-    error,
-    run,
-    clearError,
-  };
-}
-
-export function readFormField(fields: FormData, name: string): string {
-  const value = fields.get(name);
-
-  if (typeof value === "string") {
-    return value;
-  }
-
-  return "";
-}
-
-export function ErrorAlert({ error }: { error: unknown }) {
-  if (error === null) {
-    return null;
-  }
-
-  let message = "Something went wrong. Try again.";
-
-  if (error instanceof Error) {
-    message = error.message;
-  }
-
-  return (
-    <Alert status="danger">
-      <Alert.Indicator />
-      <Alert.Content>
-        <Alert.Title>{message}</Alert.Title>
-      </Alert.Content>
-    </Alert>
-  );
-}
-
-export function SuccessAlert({ message }: { message: string | null }) {
-  if (message === null) {
-    return null;
-  }
-
-  return (
-    <Alert status="success">
-      <Alert.Indicator />
-      <Alert.Content>
-        <Alert.Title>{message}</Alert.Title>
-      </Alert.Content>
-    </Alert>
-  );
-}
 
 type ConfirmDeleteButtonProps = {
   buttonLabel: string;
@@ -111,12 +31,11 @@ export function ConfirmDeleteButton({
     setIsOpen(true);
   }
 
-  async function confirmDeletion() {
-    const succeeded = await deletion.run(onConfirm);
-
-    if (succeeded) {
+  function confirmDeletion() {
+    deletion.run(async () => {
+      await onConfirm();
       setIsOpen(false);
-    }
+    });
   }
 
   return (

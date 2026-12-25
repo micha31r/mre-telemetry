@@ -2,7 +2,6 @@ import {
   Button,
   Card,
   FieldError,
-  Form,
   Input,
   Label,
   Modal,
@@ -10,10 +9,10 @@ import {
   Table,
   TextField,
 } from "@heroui/react";
+import { ErrorAlert, SubmitForm, readField, useAction } from "@mre/auth-web";
 import { useEffect, useState } from "react";
-import type { SyntheticEvent } from "react";
 
-import { ConfirmDeleteButton, ErrorAlert, readFormField, useAction } from "./action_helpers";
+import { ConfirmDeleteButton } from "./confirm_delete_button";
 import { deleteServiceKey, generateServiceKey, listServiceKeys } from "./telemetry_api";
 import type { GeneratedServiceKey, ServiceKey } from "./telemetry_api";
 
@@ -50,9 +49,8 @@ export function ServiceKeysTab({ projectId }: { projectId: string }) {
         </Card.Header>
         <Card.Content className="flex flex-col gap-4">
           <ErrorAlert error={loading.error} />
-          {serviceKeys === null ? (
-            <Spinner />
-          ) : (
+          {serviceKeys === null && loading.isPending ? <Spinner /> : null}
+          {serviceKeys === null ? null : (
             <ServiceKeyTable serviceKeys={serviceKeys} onServiceKeyDeleted={loadServiceKeys} />
           )}
         </Card.Content>
@@ -108,19 +106,9 @@ type GenerateServiceKeyCardProps = {
 };
 
 function GenerateServiceKeyCard({ projectId, onServiceKeyGenerated }: GenerateServiceKeyCardProps) {
-  const generation = useAction();
-
-  async function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const fields = new FormData(form);
-    const name = readFormField(fields, "name");
-
-    await generation.run(async () => {
-      const newKey = await generateServiceKey(projectId, name);
-      form.reset();
-      onServiceKeyGenerated(newKey);
-    });
+  async function generateKey(fields: FormData) {
+    const newKey = await generateServiceKey(projectId, readField(fields, "name"));
+    onServiceKeyGenerated(newKey);
   }
 
   return (
@@ -129,19 +117,13 @@ function GenerateServiceKeyCard({ projectId, onServiceKeyGenerated }: GenerateSe
         <Card.Title>New service key</Card.Title>
       </Card.Header>
       <Card.Content>
-        <Form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+        <SubmitForm submitLabel="Generate key" onSubmit={generateKey}>
           <TextField isRequired name="name">
             <Label>Name</Label>
             <Input placeholder="Such as the app that will use it" />
             <FieldError />
           </TextField>
-          <ErrorAlert error={generation.error} />
-          <div>
-            <Button type="submit" isPending={generation.isPending}>
-              Generate key
-            </Button>
-          </div>
-        </Form>
+        </SubmitForm>
       </Card.Content>
     </Card>
   );
@@ -156,15 +138,15 @@ function GeneratedKeyModal({ generatedKey, onClose }: GeneratedKeyModalProps) {
   const [isCopied, setIsCopied] = useState(false);
   const copying = useAction();
 
-  async function copyKey() {
+  function copyKey() {
     if (generatedKey === null) {
       return;
     }
 
-    const succeeded = await copying.run(async () => {
+    copying.run(async () => {
       await navigator.clipboard.writeText(generatedKey.service_key);
+      setIsCopied(true);
     });
-    setIsCopied(succeeded);
   }
 
   function close() {

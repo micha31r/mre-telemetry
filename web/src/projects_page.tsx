@@ -4,7 +4,6 @@ import {
   Chip,
   Description,
   FieldError,
-  Form,
   Input,
   Label,
   Spinner,
@@ -12,10 +11,10 @@ import {
   Table,
   TextField,
 } from "@heroui/react";
+import { ErrorAlert, SubmitForm, readField, useAction } from "@mre/auth-web";
 import { useEffect, useState } from "react";
-import type { SyntheticEvent } from "react";
 
-import { ConfirmDeleteButton, ErrorAlert, readFormField, useAction } from "./action_helpers";
+import { ConfirmDeleteButton } from "./confirm_delete_button";
 import { createProject, deleteProject, listProjects } from "./telemetry_api";
 import type { Project } from "./telemetry_api";
 
@@ -48,9 +47,8 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
         </Card.Header>
         <Card.Content className="flex flex-col gap-4">
           <ErrorAlert error={loading.error} />
-          {projects === null ? (
-            <Spinner />
-          ) : (
+          {projects === null && loading.isPending ? <Spinner /> : null}
+          {projects === null ? null : (
             <ProjectTable
               projects={projects}
               onOpenProject={onOpenProject}
@@ -126,20 +124,11 @@ type CreateProjectCardProps = {
 };
 
 function CreateProjectCard({ onProjectCreated }: CreateProjectCardProps) {
-  const creation = useAction();
-
-  async function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const fields = new FormData(form);
-    const name = readFormField(fields, "name");
-    const encryption = readFormField(fields, "encryption") === "on";
-
-    await creation.run(async () => {
-      await createProject(name, encryption);
-      form.reset();
-      onProjectCreated();
-    });
+  async function create(fields: FormData) {
+    const name = readField(fields, "name");
+    const encryption = readField(fields, "encryption") === "on";
+    await createProject(name, encryption);
+    onProjectCreated();
   }
 
   return (
@@ -148,7 +137,7 @@ function CreateProjectCard({ onProjectCreated }: CreateProjectCardProps) {
         <Card.Title>New project</Card.Title>
       </Card.Header>
       <Card.Content>
-        <Form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+        <SubmitForm submitLabel="Create project" onSubmit={create}>
           <TextField isRequired name="name">
             <Label>Name</Label>
             <Input />
@@ -166,13 +155,7 @@ function CreateProjectCard({ onProjectCreated }: CreateProjectCardProps) {
               created.
             </Description>
           </Switch>
-          <ErrorAlert error={creation.error} />
-          <div>
-            <Button type="submit" isPending={creation.isPending}>
-              Create project
-            </Button>
-          </div>
-        </Form>
+        </SubmitForm>
       </Card.Content>
     </Card>
   );
