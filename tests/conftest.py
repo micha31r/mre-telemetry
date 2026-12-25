@@ -3,7 +3,8 @@ from importlib.resources import files
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-from mre_auth import emails
+from mre_auth import accounts
+from mre_auth.database import connect_to_database
 from mre_encryption.core import create_key
 from psycopg.conninfo import make_conninfo
 
@@ -20,9 +21,8 @@ def create_encoded_key():
 
 
 class TelemetryClient:
-    def __init__(self, sent_emails):
+    def __init__(self):
         self.http = TestClient(app)
-        self.sent_emails = sent_emails
 
     def send(self, method, path, key=None, **options):
         headers = {}
@@ -33,18 +33,9 @@ class TelemetryClient:
         return self.http.request(method, path, headers=headers, **options)
 
     def log_in_as_new_account(self, email):
-        credentials = {
-            "email": email,
-            "password": "a long password",
-        }
-        self.send("POST", "/v1/signup", json=credentials)
-        confirmation = {
-            "email": email,
-            "code": self.sent_emails[-1].split("\n\n")[1],
-        }
-        self.send("POST", "/v1/email/confirm", json=confirmation)
-        response = self.send("POST", "/v1/login", json=credentials)
-        return response.json()["session_token"]
+        with connect_to_database() as connection:
+            account_id = accounts.sign_up(connection, email, "a long password")
+            return accounts.create_session(connection, account_id)
 
     def create_project(self, session_token, encryption=True):
         body = {
@@ -101,20 +92,8 @@ def database(monkeypatch):
 
 
 @pytest.fixture
-def client(database, monkeypatch):
-    """
-    Collect the confirmation emails of new accounts instead of sending them.
-    """
-    sent_emails = []
-
-    def collect_email(to_address, subject, text):
-        sent_emails.append(text)
-
-    monkeypatch.setenv("APP_NAME", "Telemetry")
-    monkeypatch.delenv("SIGN_UP", raising=False)
-    emails.set_email_sender(collect_email)
-    yield TelemetryClient(sent_emails)
-    emails.set_email_sender(emails.send_email_with_smtp)
+def client(database):
+    return TelemetryClient()
 
 
 @pytest.fixture
