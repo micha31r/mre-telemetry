@@ -5,7 +5,17 @@ from psycopg import Connection
 from psycopg.rows import DictRow
 from psycopg.types.json import Jsonb
 
-from app.schemas import FindItemsRequest, FoundItems, Item, ItemFilters
+from app.schemas import (
+    Day,
+    FindItemsRequest,
+    FoundItems,
+    Group,
+    Item,
+    ItemFilters,
+    Summary,
+    SummaryRequest,
+    TagName,
+)
 from app.services.projects import OpenProject
 
 
@@ -24,6 +34,14 @@ MATCHES_FILTERS = """
 """
 
 IS_NOT_EXPIRED = "(expires_at IS NULL OR expires_at > now())"
+
+# Adds up the tag named by the "sum" parameter, skipping values that are not numbers.
+SUM_OF_TAG = """
+    coalesce(sum((tags ->> %(sum)s)::float8)
+        FILTER (WHERE jsonb_typeof(tags -> %(sum)s) = 'number'), 0)
+"""
+
+MOST_GROUPS = 100
 
 
 def add_items(connection: Connection[DictRow], project: OpenProject, items: list[Item]) -> None:
@@ -101,6 +119,61 @@ def find_items(
     )
     items = [_read_item(project, row) for row in rows]
     return FoundItems(items=items, total=count["total"])
+
+
+def summarise_items(
+    connection: Connection[DictRow],
+    project_id: UUID,
+    request: SummaryRequest,
+) -> Summary:
+    """
+    Count the matching items, and add up the numbers of one tag, for each day in
+    UTC and for each group. Also list the tags that the items have.
+    """
+    parameters = _create_filter_parameters(project_id, request)
+    parameters["group_by"] = request.group_by
+    parameters["sum"] = request.sum
+    parameters["most_groups"] = MOST_GROUPS
+
+    days = connection.execute(
+        f"""
+        SELECT (timestamp AT TIME ZONE 'UTC')::date AS day, count(*), {SUM_OF_TAG} AS sum
+        FROM items
+        WHERE {MATCHES_FILTERS} AND {IS_NOT_EXPIRED}
+        GROUP BY day
+        ORDER BY day
+        """,
+        parameters,
+    )
+    groups = connection.execute(
+        f"""
+        SELECT
+            CASE WHEN %(group_by)s::text IS NULL THEN name ELSE tags ->> %(group_by)s END AS value,
+            count(*),
+            {SUM_OF_TAG} AS sum
+        FROM items
+        WHERE {MATCHES_FILTERS} AND {IS_NOT_EXPIRED}
+        GROUP BY value
+        ORDER BY sum DESC, count DESC, value
+        LIMIT %(most_groups)s
+        """,
+        parameters,
+    )
+    tags = connection.execute(
+        f"""
+        SELECT tag.key AS name, bool_or(jsonb_typeof(tag.value) = 'number') AS has_numbers
+        FROM items, jsonb_each(tags) AS tag
+        WHERE {MATCHES_FILTERS} AND {IS_NOT_EXPIRED}
+        GROUP BY tag.key
+        ORDER BY tag.key
+        """,
+        parameters,
+    )
+    return Summary(
+        days=[Day(**row) for row in days],
+        groups=[Group(**row) for row in groups],
+        tags=[TagName(**row) for row in tags],
+    )
 
 
 def delete_items(

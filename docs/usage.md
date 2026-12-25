@@ -78,15 +78,30 @@ curl localhost:8000/v1/keys/generate \
   --json '{"project_id": "'"$PROJECT_ID"'", "name": "Website"}'
 ```
 
-The service key is shown only once. Use it to add and find items:
+The service key is shown only once. Apps use it to add items:
 
 ```bash
 curl localhost:8000/v1/items \
   -H "Authorization: Bearer $SERVICE_KEY" \
   --json '{"items": [{"name": "page.viewed", "tags": {"user": "42"}}]}'
+```
 
-curl "localhost:8000/v1/items?tag=user:42" \
-  -H "Authorization: Bearer $SERVICE_KEY"
+An item is kept forever, unless it has a `lifespan` in days:
+
+```json
+{"name": "page.viewed", "tags": {"user": "42"}, "lifespan": 90}
+```
+
+Read them with your login, on the [website](../web/README.md) or through the
+API. The second request adds up the seconds for each user:
+
+```bash
+curl "localhost:8000/v1/projects/$PROJECT_ID/items?tag=user:42" \
+  -H "Authorization: Bearer $SESSION_TOKEN"
+
+curl -G "localhost:8000/v1/projects/$PROJECT_ID/summary" \
+  -H "Authorization: Bearer $SESSION_TOKEN" \
+  -d group_by=user -d sum=seconds
 ```
 
 See [contracts](contracts.md) for every request, field and limit. The running
@@ -104,8 +119,8 @@ Items are newest first. When reading several pages, keep the same `until` on
 every request, so new items do not shift the pages:
 
 ```bash
-curl -G localhost:8000/v1/items \
-  -H "Authorization: Bearer $SERVICE_KEY" \
+curl -G "localhost:8000/v1/projects/$PROJECT_ID/items" \
+  -H "Authorization: Bearer $SESSION_TOKEN" \
   -d tag=user:42 -d until=2026-12-13T00:00:00Z -d page=2
 ```
 

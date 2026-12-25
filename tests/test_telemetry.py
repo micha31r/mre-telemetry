@@ -34,10 +34,10 @@ def create_page_view(user, day):
 )
 def test_items_can_be_added_and_found(client, database, encryption):
     session_token = client.log_in_as_new_account("jason@example.com")
-    _, service_key = client.create_project_with_key(session_token, encryption)
+    project_id, service_key = client.create_project_with_key(session_token, encryption)
     client.add_items(service_key, [PAYMENT_FAILED])
 
-    found = client.find_items(service_key)
+    found = client.find_items(session_token, project_id)
     assert found["items"] == [PAYMENT_FAILED]
     assert found["total"] == 1
 
@@ -49,14 +49,14 @@ def test_items_can_be_added_and_found(client, database, encryption):
     # Logging out ends the session, while the service key keeps working.
     client.send("POST", "/v1/logout", session_token)
     assert client.send("GET", "/v1/projects", session_token).status_code == 401
-    assert client.find_items(service_key)["total"] == 1
+    client.add_items(service_key, [PAYMENT_FAILED])
 
 
 def test_an_account_reaches_only_its_own_data(client):
     alice_token = client.log_in_as_new_account("alice@example.com")
     bob_token = client.log_in_as_new_account("bob@example.com")
     alice_project_id, alice_key = client.create_project_with_key(alice_token)
-    _, bob_key = client.create_project_with_key(bob_token)
+    bob_project_id, _ = client.create_project_with_key(bob_token)
     client.add_items(alice_key, [PAYMENT_FAILED])
 
     project_path = f"/v1/projects/{alice_project_id}"
@@ -73,19 +73,20 @@ def test_an_account_reaches_only_its_own_data(client):
     assert client.send("DELETE", f"/v1/keys/{alice_key_id}", bob_token).status_code == 404
     assert len(client.send("GET", "/v1/keys", bob_token).json()["keys"]) == 1
 
-    assert client.find_items(bob_key)["total"] == 0
-    response = client.send("DELETE", "/v1/items?name=payment.failed", bob_key)
-    assert response.json() == {"deleted": 0}
+    bob_path = f"/v1/projects/{bob_project_id}/items?name=payment.failed"
+    assert client.find_items(bob_token, bob_project_id)["total"] == 0
+    assert client.send("DELETE", bob_path, bob_token).json() == {"deleted": 0}
 
     # Each kind of key works only for its own requests.
-    assert client.send("GET", "/v1/items", alice_token).status_code == 401
+    body = {"items": [PAYMENT_FAILED]}
+    assert client.send("POST", "/v1/items", alice_token, json=body).status_code == 401
     assert client.send("GET", "/v1/projects", alice_key).status_code == 401
-    assert client.find_items(alice_key)["total"] == 1
+    assert client.find_items(alice_token, alice_project_id)["total"] == 1
 
 
 def test_filters_and_pages(client):
     session_token = client.log_in_as_new_account("jason@example.com")
-    _, service_key = client.create_project_with_key(session_token)
+    project_id, service_key = client.create_project_with_key(session_token)
     items = [
         create_page_view(user="7", day=2),
         create_page_view(user="42", day=1),
@@ -95,7 +96,7 @@ def test_filters_and_pages(client):
     client.add_items(service_key, items)
 
     def find_days(query):
-        found_items = client.find_items(service_key, query)["items"]
+        found_items = client.find_items(session_token, project_id, query)["items"]
         return " ".join(item["timestamp"][8:10] for item in found_items)
 
     # Newest first, and a tag filter finds a number as well as its text.
@@ -106,17 +107,18 @@ def test_filters_and_pages(client):
     assert find_days("?since=2026-12-02T00:00:00Z&until=2026-12-03T00:00:00Z") == "02"
 
     assert find_days("?name=page.viewed&page=2&limit=2") == "01"
-    assert client.find_items(service_key, "?name=page.viewed&page=2&limit=2")["total"] == 3
+    assert client.find_items(session_token, project_id, "?name=page.viewed&page=2&limit=2")["total"] == 3
 
-    assert client.send("DELETE", "/v1/items", service_key).status_code == 422
-    response = client.send("DELETE", "/v1/items?tag=user:42", service_key)
+    path = f"/v1/projects/{project_id}/items"
+    assert client.send("DELETE", path, session_token).status_code == 422
+    response = client.send("DELETE", f"{path}?tag=user:42", session_token)
     assert response.json() == {"deleted": 2}
-    assert client.find_items(service_key)["total"] == 2
+    assert client.find_items(session_token, project_id)["total"] == 2
 
 
 def test_expired_items_are_hidden_and_then_deleted(client, database):
     session_token = client.log_in_as_new_account("jason@example.com")
-    _, service_key = client.create_project_with_key(session_token)
+    project_id, service_key = client.create_project_with_key(session_token)
     expired_item = {
         "name": "page.viewed",
         "timestamp": "2020-01-01T00:00:00Z",
@@ -124,7 +126,7 @@ def test_expired_items_are_hidden_and_then_deleted(client, database):
     }
     client.add_items(service_key, [expired_item])
     client.add_items(service_key, [PAYMENT_FAILED])
-    assert client.find_items(service_key)["total"] == 1
+    assert client.find_items(session_token, project_id)["total"] == 1
 
     path = "/v1/delete_expired_items"
     assert client.send("GET", path, service_key).status_code == 401
@@ -142,8 +144,11 @@ def test_deleting_a_service_key_stops_only_that_key(client):
     response = client.send("DELETE", f"/v1/keys/{old_key['id']}", session_token)
     assert response.status_code == 204
 
-    assert client.send("GET", "/v1/items", old_key["service_key"]).status_code == 401
-    assert client.find_items(new_key["service_key"])["items"] == [PAYMENT_FAILED]
+    body = {"items": [PAYMENT_FAILED]}
+    response = client.send("POST", "/v1/items", old_key["service_key"], json=body)
+    assert response.status_code == 401
+    client.add_items(new_key["service_key"], [PAYMENT_FAILED])
+    assert client.find_items(session_token, project["id"])["total"] == 2
 
     listed_keys = client.send("GET", "/v1/keys", session_token).json()["keys"]
     expected_key = {
@@ -156,39 +161,86 @@ def test_deleting_a_service_key_stops_only_that_key(client):
 
 def test_replacing_the_master_key_keeps_details_readable(client, monkeypatch, new_master_key):
     session_token = client.log_in_as_new_account("jason@example.com")
-    _, service_key = client.create_project_with_key(session_token)
+    project_id, service_key = client.create_project_with_key(session_token)
     client.add_items(service_key, [PAYMENT_FAILED])
 
     replace_master_key()
     monkeypatch.setenv("TELEMETRY_MASTER_KEY", new_master_key)
 
-    assert client.find_items(service_key)["items"] == [PAYMENT_FAILED]
+    assert client.find_items(session_token, project_id)["items"] == [PAYMENT_FAILED]
 
 
-def test_the_owner_reaches_items_with_their_login(client):
+def test_only_the_owner_reads_and_deletes_items(client):
     alice_token = client.log_in_as_new_account("alice@example.com")
     bob_token = client.log_in_as_new_account("bob@example.com")
     project_id, service_key = client.create_project_with_key(alice_token)
-    client.add_items(service_key, [PAYMENT_FAILED])
     path = f"/v1/projects/{project_id}/items"
+    body = {"items": [PAYMENT_FAILED]}
+    assert client.send("POST", path, alice_token, json=body).status_code == 201
 
-    found = client.send("GET", path, alice_token).json()
-    assert found["items"] == [PAYMENT_FAILED]
+    assert client.send("POST", path, bob_token, json=body).status_code == 404
+    assert client.send("GET", f"/v1/projects/{project_id}/summary", bob_token).status_code == 404
 
-    page_view = create_page_view(user="42", day=1)
-    response = client.send("POST", path, alice_token, json={"items": [page_view]})
-    assert response.status_code == 201
-    assert client.find_items(service_key)["total"] == 2
+    for method in ("GET", "DELETE"):
+        query = "?name=payment.failed"
+        assert client.send(method, f"{path}{query}", bob_token).status_code == 404
+        assert client.send(method, f"{path}{query}", service_key).status_code == 401
+        assert client.send(method, f"/v1/items{query}", service_key).status_code == 405
 
-    response = client.send("DELETE", f"{path}?name=page.viewed", alice_token)
+    response = client.send("DELETE", f"{path}?name=payment.failed", alice_token)
     assert response.json() == {"deleted": 1}
 
-    # Another account and a service key cannot use these requests.
-    assert client.send("GET", path, bob_token).status_code == 404
-    assert client.send("POST", path, bob_token, json={"items": [page_view]}).status_code == 404
-    assert client.send("DELETE", f"{path}?name=payment.failed", bob_token).status_code == 404
-    assert client.send("GET", path, service_key).status_code == 401
-    assert client.send("DELETE", path, alice_token).status_code == 422
+
+def test_items_are_summarised(client):
+    session_token = client.log_in_as_new_account("jason@example.com")
+    project_id, service_key = client.create_project_with_key(session_token)
+
+    def create_recording(account, seconds, day):
+        return {
+            "name": "audio.transcribed",
+            "timestamp": f"2026-12-0{day}T23:00:00Z",
+            "tags": {
+                "account": account,
+                "seconds": seconds,
+            },
+        }
+
+    items = [
+        create_recording("alice", 30, day=1),
+        create_recording("bob", 90.5, day=1),
+        create_recording("alice", 10, day=3),
+        create_recording("alice", "not a number", day=3),
+        create_page_view(user="7", day=2),
+    ]
+    client.add_items(service_key, items)
+
+    def summarise(query):
+        path = f"/v1/projects/{project_id}/summary{query}"
+        return client.send("GET", path, session_token).json()
+
+    summary = summarise("?name=audio.transcribed&group_by=account&sum=seconds")
+    assert summary == {
+        "days": [
+            {"day": "2026-12-01", "count": 2, "sum": 120.5},
+            {"day": "2026-12-03", "count": 2, "sum": 10},
+        ],
+        "groups": [
+            {"value": "bob", "count": 1, "sum": 90.5},
+            {"value": "alice", "count": 3, "sum": 40},
+        ],
+        "tags": [
+            {"name": "account", "has_numbers": False},
+            {"name": "seconds", "has_numbers": True},
+        ],
+    }
+
+    # Without a tag, items are grouped by name.
+    assert summarise("")["groups"] == [
+        {"value": "audio.transcribed", "count": 4, "sum": 0},
+        {"value": "page.viewed", "count": 1, "sum": 0},
+    ]
+    assert summarise("?group_by=user")["groups"][0] == {"value": None, "count": 4, "sum": 0}
+    assert summarise("?name=nothing") == {"days": [], "groups": [], "tags": []}
 
 
 def test_a_missing_master_key_is_named(client, monkeypatch):

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Annotated
 from uuid import UUID
 
@@ -98,6 +98,38 @@ class FindItemsRequest(ItemFilters):
 class FoundItems(BaseModel):
     items: list[Item]
     total: int
+
+
+class SummaryRequest(ItemFilters):
+    # The tag to group by. Items are grouped by name if it is left out.
+    group_by: Name | None = None
+
+    # The tag whose numbers are added up.
+    sum: Name | None = None
+
+
+class Day(BaseModel):
+    day: date
+    count: int
+    sum: float
+
+
+class Group(BaseModel):
+    # None for the items without the tag.
+    value: str | None
+    count: int
+    sum: float
+
+
+class TagName(BaseModel):
+    name: str
+    has_numbers: bool
+
+
+class Summary(BaseModel):
+    days: list[Day]
+    groups: list[Group]
+    tags: list[TagName]
 
 
 class DeletedItems(BaseModel):

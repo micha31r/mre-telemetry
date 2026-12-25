@@ -62,8 +62,8 @@ class TelemetryClient:
         response = self.send("POST", "/v1/items", service_key, json={"items": items})
         assert response.status_code == 201
 
-    def find_items(self, service_key, query=""):
-        return self.send("GET", f"/v1/items{query}", service_key).json()
+    def find_items(self, session_token, project_id, query=""):
+        return self.send("GET", f"/v1/projects/{project_id}/items{query}", session_token).json()
 
 
 @pytest.fixture

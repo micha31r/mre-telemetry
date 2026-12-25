@@ -11,6 +11,8 @@ from app.schemas import (
     FoundItems,
     ItemFilters,
     StoredItems,
+    Summary,
+    SummaryRequest,
 )
 from app.services import items
 
@@ -28,29 +30,8 @@ def add_items(
     return StoredItems(stored=len(request.items))
 
 
-@router.get("/v1/items")
-def find_items(
-    request: Annotated[FindItemsRequest, Query()],
-    project: ServiceKeyProject,
-    connection: DatabaseConnection,
-) -> FoundItems:
-    return items.find_items(connection, project, request)
-
-
-@router.delete("/v1/items")
-def delete_items(
-    filters: Annotated[ItemFilters, Query()],
-    project: ServiceKeyProject,
-    connection: DatabaseConnection,
-) -> DeletedItems:
-    if not filters.model_fields_set:
-        raise HTTPException(422, "Send at least one filter.")
-
-    return DeletedItems(deleted=items.delete_items(connection, project, filters))
-
-
-# The same requests for the project's owner, who is logged in, such as from a
-# dashboard. Apps use the ones above, with a service key.
+# The owner of a project reaches its items with their login, such as from the website.
+# A service key only adds items, so a leaked one cannot read or delete them.
 
 
 @router.post("/v1/projects/{project_id}/items", status_code=201)
@@ -82,6 +63,15 @@ def delete_project_items(
         raise HTTPException(422, "Send at least one filter.")
 
     return DeletedItems(deleted=items.delete_items(connection, project, filters))
+
+
+@router.get("/v1/projects/{project_id}/summary")
+def summarise_project_items(
+    request: Annotated[SummaryRequest, Query()],
+    project: OwnedProject,
+    connection: DatabaseConnection,
+) -> Summary:
+    return items.summarise_items(connection, project.id, request)
 
 
 # Vercel's scheduler can only send GET requests.

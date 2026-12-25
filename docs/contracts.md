@@ -9,9 +9,8 @@ Send the key as `Authorization: Bearer <key>`. It is a session token, a service
 key or the cron secret. A browser can send the `__Host-session` cookie that
 logging in sets, instead of the session token.
 
-Apps add and read items with a service key, while the owner of a project reaches
-the same items through `/v1/projects/<id>/items` with their login, such as from
-a dashboard.
+Apps add items with a service key, which can do nothing else. The owner of a
+project reads and deletes them with their login, such as from the website.
 
 | Request                          | Key     | What it does                   |
 | -------------------------------- | ------- | ------------------------------ |
@@ -22,11 +21,10 @@ a dashboard.
 | `GET /v1/keys`                   | Session | Lists your service keys        |
 | `DELETE /v1/keys/<id>`           | Session | Deletes a service key          |
 | `POST /v1/items`                 | Service | Adds items                     |
-| `GET /v1/items`                  | Service | Finds items                    |
-| `DELETE /v1/items`               | Service | Deletes matching items         |
 | `POST /v1/projects/<id>/items`   | Session | Adds items to your project     |
 | `GET /v1/projects/<id>/items`    | Session | Finds your project's items     |
 | `DELETE /v1/projects/<id>/items` | Session | Deletes your matching items    |
+| `GET /v1/projects/<id>/summary`  | Session | Counts and adds up your items  |
 | `GET /v1/delete_expired_items`   | Cron    | Deletes expired items          |
 
 ## What they send and return
@@ -42,11 +40,10 @@ Bodies are JSON. `GET` and `DELETE` requests send filters in the URL.
 | `GET /v1/keys`                   | Nothing              | `keys`           |
 | `DELETE /v1/keys/<id>`           | Nothing              | Nothing          |
 | `POST /v1/items`                 | `items`              | `stored`         |
-| `GET /v1/items`                  | Filters, page        | `items`, `total` |
-| `DELETE /v1/items`               | At least one filter  | `deleted`        |
 | `POST /v1/projects/<id>/items`   | `items`              | `stored`         |
 | `GET /v1/projects/<id>/items`    | Filters, page        | `items`, `total` |
 | `DELETE /v1/projects/<id>/items` | At least one filter  | `deleted`        |
+| `GET /v1/projects/<id>/summary`  | Filters, tags        | The summary      |
 | `GET /v1/delete_expired_items`   | Nothing              | `deleted`        |
 
 A successful request returns `200`, or `201` if it created something, or `204`
@@ -105,6 +102,24 @@ A tag filter splits at its first colon and compares values as text, so
 | `limit` | 1 to 1,000 items on a page, 100 if left out |
 
 Items are newest first.
+
+## Summary
+
+A summary covers every item that matches the filters. Two more fields choose
+what it shows:
+
+| Field      | Rule                                               |
+| ---------- | -------------------------------------------------- |
+| `group_by` | A tag, or the items are grouped by name            |
+| `sum`      | A tag whose numbers are added up, or sums are zero |
+
+| Returns  | What it holds                                                |
+| -------- | ------------------------------------------------------------ |
+| `days`   | `day` in UTC, `count` and `sum`, for each day with items     |
+| `groups` | `value`, `count` and `sum`, for the 100 groups with the most |
+| `tags`   | Each tag's `name`, and whether it `has_numbers`              |
+
+A `value` is null for the items without the tag.
 
 ## Errors
 

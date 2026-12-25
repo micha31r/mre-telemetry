@@ -52,6 +52,26 @@ export type FoundItems = {
   total: number;
 };
 
+export type SummaryDay = {
+  day: string;
+  count: number;
+  sum: number;
+};
+
+export type Summary = {
+  days: SummaryDay[];
+  groups: {
+    // Null for the items without the tag.
+    value: string | null;
+    count: number;
+    sum: number;
+  }[];
+  tags: {
+    name: string;
+    has_numbers: boolean;
+  }[];
+};
+
 type ProjectList = {
   projects: Project[];
 };
@@ -142,6 +162,29 @@ export async function findItems(
 
   const path = `/v1/projects/${projectId}/items?${parameters}`;
   return apiRequest<FoundItems>("GET", path);
+}
+
+/**
+ * Counts the matching items for each day and group, and adds up the numbers of
+ * sumTag. Groups are the values of the groupBy tag, or the item names without one.
+ */
+export async function summariseItems(
+  projectId: string,
+  filters: ItemFilters,
+  groupBy: string | null,
+  sumTag: string | null,
+): Promise<Summary> {
+  const parameters = buildFilterParameters(filters);
+
+  if (groupBy !== null) {
+    parameters.append("group_by", groupBy);
+  }
+
+  if (sumTag !== null) {
+    parameters.append("sum", sumTag);
+  }
+
+  return apiRequest<Summary>("GET", `/v1/projects/${projectId}/summary?${parameters}`);
 }
 
 export async function addItem(projectId: string, item: NewItem): Promise<void> {

@@ -18,6 +18,7 @@ import { useEffect, useState } from "react";
 import type { SyntheticEvent } from "react";
 
 import { ConfirmDeleteButton } from "./confirm_delete_button";
+import { SummaryCard } from "./summary_card";
 import { addItem, deleteItems, findItems, hasAnyFilter } from "./telemetry_api";
 import type { FoundItems, Item, ItemFilters, NewItem, Tags } from "./telemetry_api";
 
@@ -119,6 +120,7 @@ export function ItemsTab({ projectId }: { projectId: string }) {
           setSearch(startSearch(filters));
         }}
       />
+      <SummaryCard projectId={projectId} filters={search.queryFilters} />
       <Card>
         <Card.Header>
           <Card.Title>Items</Card.Title>
