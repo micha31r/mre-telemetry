@@ -16,11 +16,10 @@ import {
   ErrorAlert,
   FormDialog,
   PageHeader,
-  openPageHash,
   readField,
   useAction,
   usePageHash,
-} from "@mre/auth-web";
+} from "mre-core/ui";
 import { useEffect, useState } from "react";
 
 import { renderLoadingRows } from "./loading_rows";
@@ -48,13 +47,7 @@ export function ProjectsPage() {
   const openProject = projects?.find((project) => project.id === openId);
 
   if (openProject !== undefined) {
-    return (
-      <ProjectPage
-        key={openProject.id}
-        project={openProject}
-        onBackToProjects={() => openPageHash("projects")}
-      />
-    );
+    return <ProjectPage key={openProject.id} project={openProject} />;
   }
 
   if (projects === null && loading.error === null && openId !== undefined) {

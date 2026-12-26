@@ -1,5 +1,6 @@
 import { Button } from "@heroui/react";
-import { HomeFeature, HomeLayout, HomeList, TypedText, openLogIn } from "@mre/auth-web";
+import { openLogIn } from "mre-core/auth";
+import { HomeFeature, HomeLayout, HomeList, TypedText } from "mre-core/ui";
 
 import { HomeDemo } from "./home_demo";
 
@@ -30,6 +31,8 @@ const STORAGE_CHOICES = [
 export function HomePage() {
   return (
     <HomeLayout
+      appName="Telemetry"
+      onLogIn={openLogIn}
       title={
         <>
           Send anything.

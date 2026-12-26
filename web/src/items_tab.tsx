@@ -16,7 +16,7 @@ import {
   Typography,
   toast,
 } from "@heroui/react";
-import { ErrorAlert, FormDialog, readField, useDebugMode } from "@mre/auth-web";
+import { ErrorAlert, FormDialog, readField, useDebugMode } from "mre-core/ui";
 import { useEffect, useState } from "react";
 
 import { renderLoadingRows } from "./loading_rows";

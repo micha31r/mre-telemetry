@@ -5,8 +5,9 @@ Everything is done through its API.
 
 It is a FastAPI service that runs on Vercel and stores everything in Postgres.
 
-The [auth library](../../auth/docs/architecture.md) is the same in every
-service, while each service has its own accounts and database.
+Accounts and logging in come from the
+[auth library](https://github.com/micha31r/mre-core/blob/main/auth/docs/architecture.md).
+The accounts are stored in this service's own database.
 
 See [usage](usage.md) for set up and examples, and [contracts](contracts.md) for
 every request.
@@ -100,9 +101,10 @@ them. Private data belongs in `details`.
  Details of an item
 ```
 
-The [encryption library](../../encryption/docs/architecture.md) does this work.
-Each encrypted value is tied to its project or item, so swapping values between
-rows is detected.
+The
+[encryption library](https://github.com/micha31r/mre-core/blob/main/encryption/docs/architecture.md)
+does this work. Each encrypted value is tied to its project or item, so swapping
+values between rows is detected.
 
 Replacing the master key encrypts the workspace keys again. The items stay as
 they are. See [usage](usage.md#replacing-the-master-key) for the steps.

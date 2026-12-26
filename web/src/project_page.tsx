@@ -1,5 +1,5 @@
-import { Button, Tabs } from "@heroui/react";
-import { PageHeader } from "@mre/auth-web";
+import { Tabs } from "@heroui/react";
+import { PageHeader, ParentLink } from "mre-core/ui";
 
 import { ItemsTab } from "./items_tab";
 import { EncryptionChip } from "./projects_page";
@@ -7,31 +7,12 @@ import { ServiceKeysTab } from "./service_keys_tab";
 import type { Project } from "./telemetry_api";
 
 
-type ProjectPageProps = {
-  project: Project;
-  onBackToProjects: () => void;
-};
-
-export function ProjectPage({ project, onBackToProjects }: ProjectPageProps) {
+export function ProjectPage({ project }: { project: Project }) {
   return (
     <>
       <PageHeader
         title={project.name}
-        parent={
-          <>
-            <Button
-              className="-ms-3 text-muted"
-              size="sm"
-              variant="ghost"
-              onPress={onBackToProjects}
-            >
-              Projects
-            </Button>
-            <span aria-hidden className="-ms-2 text-muted">
-              /
-            </span>
-          </>
-        }
+        parent={<ParentLink hash="projects">Projects</ParentLink>}
       >
         <EncryptionChip isEncrypted={project.encryption} />
       </PageHeader>

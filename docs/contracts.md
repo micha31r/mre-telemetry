@@ -3,7 +3,8 @@
 ## Requests
 
 Signing up, logging in and every other account request come from the auth
-library, which lists them in [its contracts](../../auth/docs/contracts.md).
+library, which lists them in
+[its contracts](https://github.com/micha31r/mre-core/blob/main/auth/docs/contracts.md).
 
 Send the key as `Authorization: Bearer <key>`. It is a session token, a service
 key or the cron secret. A browser can send the `__Host-session` cookie that

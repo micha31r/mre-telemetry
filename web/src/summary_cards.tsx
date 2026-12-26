@@ -1,5 +1,5 @@
 import { Card, EmptyState, ListBox, Select, Skeleton, Table, Tooltip } from "@heroui/react";
-import { ErrorAlert } from "@mre/auth-web";
+import { ErrorAlert } from "mre-core/ui";
 import { useEffect, useState } from "react";
 
 import { summariseItems } from "./telemetry_api";

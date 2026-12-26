@@ -1,4 +1,4 @@
-import { apiRequest } from "@mre/auth-web";
+import { apiRequest } from "mre-core/auth";
 
 
 export type Project = {

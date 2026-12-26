@@ -3,7 +3,7 @@
 Collects page views, clicks, logs and measurements from any app, through an API.
 
 ```text
-telemetry/
+mre-telemetry/
 ├── app/
 │   ├── main.py             # starts the API
 │   ├── authentication.py   # checks service keys
@@ -18,8 +18,8 @@ telemetry/
 ```
 
 Accounts, two-factor authentication and the database connection come from the
-[auth library](../auth/README.md).
+[auth library](https://github.com/micha31r/mre-core/blob/main/auth/README.md).
 
-- [Usage](docs/usage.md): set up, deploying and examples
+- [Usage](docs/usage.md): deploying your own copy, examples and changing it
 - [Architecture](docs/architecture.md): how it works
 - [Contracts](docs/contracts.md): every request, field and limit

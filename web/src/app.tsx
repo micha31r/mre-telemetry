@@ -1,5 +1,6 @@
 import { Folder } from "@gravity-ui/icons";
-import { AppShell, DebugSettings } from "@mre/auth-web";
+import { AppShell } from "mre-core/auth";
+import { DebugSettings } from "mre-core/ui";
 
 import { ProjectsPage } from "./projects_page";
 

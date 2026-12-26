@@ -1,5 +1,5 @@
 import { ChevronDown } from "@gravity-ui/icons";
-import { HomeWindow } from "@mre/auth-web";
+import { HomeWindow } from "mre-core/ui";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 

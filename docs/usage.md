@@ -1,36 +1,35 @@
 # Usage
 
-## Set up
+## Deploying your own copy
 
-Run these from the `telemetry` folder, with [uv](https://docs.astral.sh/uv/)
-installed:
+You need a [Vercel](https://vercel.com) account, an email provider with SMTP
+such as [Resend](https://resend.com), and [uv](https://docs.astral.sh/uv/) and
+`psql` on your computer. Fork this repo, clone your fork, and run the commands
+from its folder.
+
+### 1. Create the database
+
+Create a Postgres database, such as one on [Neon](https://neon.com), and keep
+its URL for the next step:
 
 ```bash
-uv sync --group development
-cat ../auth/database/*.sql database/*.sql | psql "$DATABASE_URL"
+export DATABASE_URL="postgresql://..."
 ```
 
-The second command creates the auth library's tables, then the service's own.
-See [changing the tables](../../README.md#changing-the-tables) for a database
-that already has some of them.
+### 2. Create the tables
 
-Then set these environment variables:
+The first command creates the tables for accounts, the second one telemetry's
+own:
 
-| Environment variable   | Value                                      |
-| ---------------------- | ------------------------------------------ |
-| `DATABASE_URL`         | The Postgres URL, the pooled one on Vercel |
-| `TELEMETRY_MASTER_KEY` | A new key, from the command below          |
-| `CRON_SECRET`          | A long random text, sent by the daily job  |
+```bash
+uv run python -m mre_auth.print_tables | psql "$DATABASE_URL"
+cat database/*.sql | psql "$DATABASE_URL"
+```
 
-Signing up sends a confirmation email, so the service also needs the email
-settings that the [auth library](../../auth/docs/usage.md#settings) lists, along
-with any it needs for passkeys and the authenticator app.
+### 3. Create the master key
 
-Only you use telemetry, so once you have signed up and confirmed your email, set
-`SIGN_UP` to `closed`. Nobody else can then sign up and store data in it.
-
-Create the master key once, and back it up outside the database. Losing it makes
-the `details` of every encrypted project unreadable.
+Back it up outside the database. Losing it makes the `details` of every
+encrypted project unreadable.
 
 ```bash
 uv run python -c "
@@ -40,20 +39,71 @@ print(base64.b64encode(create_key().raw_bytes).decode())
 "
 ```
 
-Start the service:
+### 4. Deploy the service
+
+Create a Vercel project from your fork, with these environment variables:
+
+| Environment variable   | Value                                            |
+| ---------------------- | ------------------------------------------------ |
+| `DATABASE_URL`         | The Postgres URL, the pooled one on Vercel       |
+| `TELEMETRY_MASTER_KEY` | The key from step 3                              |
+| `CRON_SECRET`          | A long random text, sent by the daily job        |
+| `APP_NAME`             | The name in emails, such as `Telemetry`          |
+| `EMAIL_FROM`           | The sender, such as `Telemetry <hi@example.com>` |
+| `SMTP_HOST`            | The email provider's SMTP server                 |
+| `SMTP_PORT`            | Its port, usually `587`                          |
+| `SMTP_USERNAME`        | The login for the SMTP server                    |
+| `SMTP_PASSWORD`        | The password or API key for the SMTP server      |
+
+The other settings, and how to try the emails before you have a domain, are in
+the docs of the
+[auth library](https://github.com/micha31r/mre-core/blob/main/auth/docs/usage.md#settings).
+
+`vercel.json` deletes expired items once a day.
+
+### 5. Deploy the website
+
+Create a second Vercel project from your fork, with these settings:
+
+| Setting                            | Value             |
+| ---------------------------------- | ----------------- |
+| Root directory                     | `web`             |
+| Framework                          | Vite              |
+| `BACKEND_URL` environment variable | The service's URL |
+
+`BACKEND_URL` is an address such as `https://telemetry-api.example.com`.
+`web/vercel.json` forwards `/v1` to it and sends every other path to
+`index.html`.
+
+A passkey belongs to one website. To log in with one, add the website's address
+to the service's environment variables and deploy the service again:
+
+| Environment variable | Value                                            |
+| -------------------- | ------------------------------------------------ |
+| `PASSKEY_RP_ID`      | The domain, such as `telemetry.example.com`      |
+| `PASSKEY_ORIGIN`     | The URL, such as `https://telemetry.example.com` |
+
+### 6. Sign up
+
+Open the website, sign up, and confirm your email with the code sent to it.
+
+### 7. Close sign-up
+
+Only you use telemetry, so set `SIGN_UP` to `closed` in the service's
+environment variables and deploy it again. Nobody else can then sign up and
+store data in it.
+
+## Running it locally
+
+Create the tables and the master key as in steps 1 to 3, set the environment
+variables of step 4 in your terminal, and start the service:
 
 ```bash
+uv sync --group development
 uv run uvicorn app.main:app
 ```
 
-## Deploy to Vercel
-
-Create a Vercel project from this repo, set its root directory to `telemetry`
-and add the environment variables. Keep the setting that includes files outside
-the root directory on, because the build installs the libraries from
-`encryption` and `auth`.
-
-`vercel.json` deletes expired items once a day.
+Then start the [website](../web/README.md).
 
 ## Example
 
@@ -160,7 +210,7 @@ Replace the master key if it leaks. Requests for encrypted projects fail between
 the last two steps, and a project created then stays unreadable, so pause
 anything that creates projects first.
 
-1. Create a new key with the command above.
+1. Create a new key with the command from [step 3](#3-create-the-master-key).
 2. Set `NEW_TELEMETRY_MASTER_KEY` to the new key, and keep the old one in
    `TELEMETRY_MASTER_KEY`.
 3. Run `uv run python -m app.replace_master_key`.
@@ -168,9 +218,34 @@ anything that creates projects first.
 
 If the script fails, every project keeps the old key.
 
+## Changing the tables
+
+The files in `database/` run in the order of their numbers, and each one runs
+once in every database. To change the tables:
+
+1. Add a file with the next number, such as `004_nicknames.sql`.
+2. Run it in the database of each deployed copy.
+3. Deploy the service.
+
+```bash
+psql "$DATABASE_URL" -f database/004_nicknames.sql
+```
+
+## Updating mre-core
+
+Accounts, encryption and the screens around the website come from a tag of
+[mre-core](https://github.com/micha31r/mre-core). To use a newer tag:
+
+1. Change the tag in `pyproject.toml` and `web/package.json`.
+2. Run `uv lock` in this repo's folder, and `npm install` in `web`.
+3. Run each new file of its
+   [`auth/database`](https://github.com/micha31r/mre-core/tree/main/auth/database)
+   folder in the database of each deployed copy.
+4. Deploy the service and the website.
+
 ## Running the tests
 
-Run these from the `telemetry` folder, with any Postgres database:
+Run these with any Postgres database:
 
 ```bash
 uv sync --group development

@@ -1,4 +1,4 @@
-import { HomeDemoFrame } from "@mre/auth-web";
+import { HomeDemoFrame } from "mre-core/ui";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Dashboard } from "./home_demo_dashboard";

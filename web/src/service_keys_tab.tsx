@@ -11,7 +11,7 @@ import {
   Table,
   TextField,
 } from "@heroui/react";
-import { ErrorAlert, FormDialog, readField, useAction } from "@mre/auth-web";
+import { ErrorAlert, FormDialog, readField, useAction } from "mre-core/ui";
 import { useEffect, useState } from "react";
 
 import { renderLoadingRows } from "./loading_rows";
