@@ -32,7 +32,9 @@ export function HomePage() {
     <HomeLayout
       title={
         <>
-          Send anything. <span className="inline-block">See everything.</span>
+          Send anything.
+          <br />
+          See everything.
         </>
       }
       description="Visits, sales, logs and measurements from all your apps, in one place."
