@@ -124,7 +124,7 @@ export function HomeDemo() {
       isPlaying={isPlaying}
       onTogglePlaying={() => setIsPlaying(!isPlaying)}
     >
-      <div ref={stage} className="relative w-full">
+      <div ref={stage} className="relative">
         <Dashboard
           scene={scene}
           view={step.isAfter ? scene.after : scene.before}
