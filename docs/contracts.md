@@ -116,22 +116,25 @@ Items are newest first.
 
 ## Summary
 
-A summary covers every item that matches the filters. Three more fields choose
+A summary covers every item that matches the filters. Four more fields choose
 what it shows:
 
-| Field      | Rule                                               |
-| ---------- | -------------------------------------------------- |
-| `group_by` | A tag, or the items are grouped by name            |
-| `sum`      | A tag whose numbers are added up, or sums are zero |
-| `order_by` | `count`, the default, `visitors` or `sum`          |
+| Field       | Rule                                                  |
+| ----------- | ----------------------------------------------------- |
+| `group_by`  | A tag, or the items are grouped by name               |
+| `sum`       | A tag whose numbers are added up, or sums are zero    |
+| `order_by`  | `count`, the default, `visitors` or `sum`             |
+| `time_zone` | One such as `Australia/Melbourne`, or UTC if left out |
 
-| Returns    | What it holds                                              |
-| ---------- | ---------------------------------------------------------- |
-| `visitors` | How many different visitors there are                      |
-| `days`     | The counts of each day with items, from its `start` in UTC |
-| `months`   | The same for each month                                    |
-| `groups`   | The counts of the first 100 groups, with their `value`     |
-| `tags`     | Each tag's `name`, and whether it `has_numbers`            |
+| Returns    | What it holds                                          |
+| ---------- | ------------------------------------------------------ |
+| `visitors` | How many different visitors there are                  |
+| `days`     | The counts and `start` of each day with items          |
+| `months`   | The same for each month                                |
+| `groups`   | The counts of the first 100 groups, with their `value` |
+| `tags`     | Each tag's `name`, and whether it `has_numbers`        |
+
+Days and months start at midnight in the time zone.
 
 The counts are `count` for the items, `visitors` and `sum`. A `value` is null
 for the items without the tag.

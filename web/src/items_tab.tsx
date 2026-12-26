@@ -118,6 +118,17 @@ export function ItemsTab({ projectId }: { projectId: string }) {
     setSearch(startSearch(search.enteredFilters));
   }
 
+  function filterByGroup(tagName: string | null, value: string) {
+    const filters = search.enteredFilters;
+
+    if (tagName === null) {
+      setSearch(startSearch({ ...filters, name: value }));
+    } else {
+      const tags = new Set([...filters.tags, `${tagName}:${value}`]);
+      setSearch(startSearch({ ...filters, tags: [...tags] }));
+    }
+  }
+
   async function deleteMatchingItems() {
     const deletedCount = await deleteItems(projectId, search.queryFilters);
     toast.success(`Deleted ${describeItemCount(deletedCount)}.`);
@@ -158,6 +169,7 @@ export function ItemsTab({ projectId }: { projectId: string }) {
         projectId={projectId}
         filters={search.queryFilters}
         viewingMode={viewingMode}
+        onSelectGroup={filterByGroup}
       />
       <ErrorAlert error={loadError} />
       {foundItems === null && loadError !== null ? null : (

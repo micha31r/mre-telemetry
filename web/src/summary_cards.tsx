@@ -64,9 +64,17 @@ type SummaryCardsProps = {
   projectId: string;
   filters: ItemFilters;
   viewingMode: ViewingMode;
+
+  // Shows only the items with this value of the tag, or with this name if the tag is null.
+  onSelectGroup: (tagName: string | null, value: string) => void;
 };
 
-export function SummaryCards({ projectId, filters, viewingMode }: SummaryCardsProps) {
+export function SummaryCards({
+  projectId,
+  filters,
+  viewingMode,
+  onSelectGroup,
+}: SummaryCardsProps) {
   const [groupBy, setGroupBy] = useState<string | null>(null);
   const [sumTag, setSumTag] = useState<string | null>(null);
   const [summary, setSummary] = useState<ShownSummary | null>(null);
@@ -169,7 +177,7 @@ export function SummaryCards({ projectId, filters, viewingMode }: SummaryCardsPr
           />
         </Card.Header>
         <Card.Content>
-          <GroupTable summary={summary} measure={measure} />
+          <GroupTable summary={summary} measure={measure} onSelect={onSelectGroup} />
         </Card.Content>
       </Card>
     </div>
@@ -245,7 +253,11 @@ type SummaryProps = {
   measure: Measure;
 };
 
-function GroupTable({ summary, measure }: SummaryProps) {
+type GroupTableProps = SummaryProps & {
+  onSelect: SummaryCardsProps["onSelectGroup"];
+};
+
+function GroupTable({ summary, measure, onSelect }: GroupTableProps) {
   const { groups, groupBy } = summary;
 
   return (
@@ -258,16 +270,24 @@ function GroupTable({ summary, measure }: SummaryProps) {
               <Table.Column className="text-end">{measure.title}</Table.Column>
             </Table.Header>
             <Table.Body>
-              {groups.map((group, index) => (
-                <Table.Row key={index} id={index}>
-                  <Table.Cell className="wrap-anywhere">
-                    {group.value ?? "Without this tag"}
-                  </Table.Cell>
-                  <Table.Cell className="text-end tabular-nums">
-                    {formatNumber(measure.read(group))}
-                  </Table.Cell>
-                </Table.Row>
-              ))}
+              {groups.map((group, index) => {
+                const { value } = group;
+                const selectGroup = value === null ? undefined : () => onSelect(groupBy, value);
+
+                return (
+                  <Table.Row
+                    key={index}
+                    className={selectGroup && "cursor-(--cursor-interactive)"}
+                    id={index}
+                    onAction={selectGroup}
+                  >
+                    <Table.Cell className="wrap-anywhere">{value ?? "Without this tag"}</Table.Cell>
+                    <Table.Cell className="text-end tabular-nums">
+                      {formatNumber(measure.read(group))}
+                    </Table.Cell>
+                  </Table.Row>
+                );
+              })}
             </Table.Body>
           </Table.Content>
         </Table.ScrollContainer>
@@ -373,9 +393,8 @@ function PeriodChart({ summary, measure }: SummaryProps) {
           </Tooltip>
         ))}
       </div>
-      <figcaption className="col-start-2 flex flex-wrap justify-between gap-x-4">
-        <span>{describeBars(bars)}</span>
-        <span>Days are in UTC.</span>
+      <figcaption className="col-start-2">
+        {describeBars(bars)}
       </figcaption>
     </figure>
   );

@@ -4,7 +4,9 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 from crawleruseragents import is_crawler
+from fastapi import HTTPException
 from psycopg import Connection
+from psycopg.errors import InvalidParameterValue
 from psycopg.rows import DictRow
 from psycopg.types.json import Jsonb
 
@@ -153,12 +155,13 @@ def summarise_items(
 ) -> Summary:
     """
     Count the matching items and their visitors, and add up the numbers of one tag,
-    for each day and month in UTC and for each group. Also list the tags that the
-    items have.
+    for each day and month in the time zone and for each group. Also list the tags
+    that the items have.
     """
     parameters = _create_filter_parameters(project_id, request)
     parameters["group_by"] = request.group_by
     parameters["sum"] = request.sum
+    parameters["time_zone"] = request.time_zone
     parameters["most_groups"] = MOST_GROUPS
 
     total = connection.execute(
@@ -208,16 +211,22 @@ def _count_by_period(
     parameters: dict[str, object],
     period: Literal["day", "month"],
 ) -> list[Period]:
-    rows = connection.execute(
-        f"""
-        SELECT date_trunc('{period}', timestamp AT TIME ZONE 'UTC')::date AS start, {COUNTS}
-        FROM items
-        WHERE {MATCHES_FILTERS} AND {IS_NOT_EXPIRED}
-        GROUP BY start
-        ORDER BY start
-        """,
-        parameters,
-    )
+    try:
+        rows = connection.execute(
+            f"""
+            SELECT
+                date_trunc('{period}', timestamp AT TIME ZONE %(time_zone)s::text)::date AS start,
+                {COUNTS}
+            FROM items
+            WHERE {MATCHES_FILTERS} AND {IS_NOT_EXPIRED}
+            GROUP BY start
+            ORDER BY start
+            """,
+            parameters,
+        )
+    except InvalidParameterValue:
+        raise HTTPException(422, "Send a time zone such as Australia/Melbourne.")
+
     return [Period(**row) for row in rows]
 
 

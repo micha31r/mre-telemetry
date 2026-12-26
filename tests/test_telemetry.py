@@ -277,6 +277,28 @@ def test_items_are_summarised(client):
     assert summarise("?name=nothing") == nothing
 
 
+def test_days_start_in_the_time_zone(client):
+    session_token = client.log_in_as_new_account("jason@example.com")
+    project_id, service_key = client.create_project_with_key(session_token)
+    items = [
+        {"name": "page.viewed", "timestamp": "2026-11-30T12:59:00Z"},
+        {"name": "page.viewed", "timestamp": "2026-11-30T13:00:00Z"},
+    ]
+    client.add_items(service_key, items)
+
+    def summarise(time_zone):
+        path = f"/v1/projects/{project_id}/summary?time_zone={time_zone}"
+        return client.send("GET", path, session_token)
+
+    def find_starts(time_zone, period):
+        return [found["start"] for found in summarise(time_zone).json()[period]]
+
+    assert find_starts("UTC", "days") == ["2026-11-30"]
+    assert find_starts("Australia/Melbourne", "days") == ["2026-11-30", "2026-12-01"]
+    assert find_starts("Australia/Melbourne", "months") == ["2026-11-01", "2026-12-01"]
+    assert summarise("Nowhere").status_code == 422
+
+
 def test_groups_can_be_ordered_by_visitors(client):
     session_token = client.log_in_as_new_account("jason@example.com")
     project_id, service_key = client.create_project_with_key(session_token)

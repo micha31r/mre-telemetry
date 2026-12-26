@@ -124,6 +124,9 @@ class SummaryRequest(ItemFilters):
     # Decides which groups are shown, because there is a limit.
     order_by: Literal["count", "visitors", "sum"] = "count"
 
+    # Where the days and months start, such as "Australia/Melbourne".
+    time_zone: Text = "UTC"
+
 
 class Counts(BaseModel):
     count: int

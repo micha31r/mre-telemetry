@@ -177,7 +177,8 @@ export async function findItems(
 
 /**
  * Counts the matching items and their visitors, and adds up the numbers of sumTag.
- * Groups are the values of the groupBy tag, or the item names without one.
+ * Groups are the values of the groupBy tag, or the item names without one. Days are in
+ * the browser's time zone.
  */
 export async function summariseItems(
   projectId: string,
@@ -187,6 +188,7 @@ export async function summariseItems(
   viewingMode: ViewingMode,
 ): Promise<Summary> {
   const parameters = buildFilterParameters(filters);
+  parameters.append("time_zone", Intl.DateTimeFormat().resolvedOptions().timeZone);
 
   if (groupBy !== null) {
     parameters.append("group_by", groupBy);
