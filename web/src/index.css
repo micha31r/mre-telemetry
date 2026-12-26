@@ -2,3 +2,13 @@
 @import "@heroui/styles";
 @import "@fontsource-variable/inter";
 @import "@mre/auth-web/theme.css";
+
+:root {
+  --accent: oklch(0.56 0.21 262);
+  --focus: oklch(0.56 0.21 262);
+}
+
+.dark {
+  --accent: oklch(0.7 0.16 258);
+  --focus: oklch(0.7 0.16 258);
+}
