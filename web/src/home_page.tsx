@@ -1,6 +1,4 @@
-import { Button } from "@heroui/react";
-import { openLogIn } from "mre-core/auth";
-import { HomeFeature, HomeLayout, HomeList, TypedText } from "mre-core/ui";
+import { HomeFeature, HomeLayout, HomeList, LinkButton, TypedText } from "mre-core/ui";
 
 import { HomeDemo } from "./home_demo";
 
@@ -33,7 +31,7 @@ export function HomePage() {
     <HomeLayout
       appName="Telemetry"
       repositoryUrl="https://github.com/micha31r/mre-telemetry"
-      onLogIn={openLogIn}
+      logInHref="/login"
       title={
         <>
           Send anything.
@@ -43,9 +41,9 @@ export function HomePage() {
       }
       description="Visits, sales, logs and measurements from all your apps, in one place."
       actions={
-        <Button size="lg" onPress={openLogIn}>
+        <LinkButton href="/login" size="lg">
           Open the dashboard
-        </Button>
+        </LinkButton>
       }
       demo={<HomeDemo />}
       featuresTitle="One request is enough."
