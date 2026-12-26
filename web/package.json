@@ -14,7 +14,7 @@
     "@heroui/react": "~3.2.9",
     "@heroui/styles": "~3.2.9",
     "@simplewebauthn/browser": "^14.2.0",
-    "mre-core": "github:micha31r/mre-core#v0.1.0",
+    "mre-core": "github:micha31r/mre-core#v0.6.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

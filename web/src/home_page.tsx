@@ -32,6 +32,7 @@ export function HomePage() {
   return (
     <HomeLayout
       appName="Telemetry"
+      repositoryUrl="https://github.com/micha31r/mre-telemetry"
       onLogIn={openLogIn}
       title={
         <>
