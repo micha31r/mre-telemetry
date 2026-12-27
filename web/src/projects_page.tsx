@@ -7,7 +7,7 @@ import {
   FieldError,
   Input,
   Label,
-  Spinner,
+  Skeleton,
   Switch,
   Table,
   TextField,
@@ -16,6 +16,7 @@ import {
   ErrorAlert,
   FormDialog,
   PageHeader,
+  ParentLink,
   readField,
   useAction,
   usePageHash,
@@ -51,7 +52,13 @@ export function ProjectsPage() {
   }
 
   if (projects === null && loading.error === null && openId !== undefined) {
-    return <Spinner color="current" className="mx-auto flex" />;
+    return (
+      <div className="flex flex-col gap-6">
+        <PageHeader title="" parent={<ParentLink hash="projects">Projects</ParentLink>} />
+        <Skeleton className="h-10 w-56" />
+        <Skeleton className="h-80" />
+      </div>
+    );
   }
 
   return (
